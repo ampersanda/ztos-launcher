@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.ampersanda.ztlauncher;
+
+import android.app.Activity;
+import android.app.role.RoleManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+/** The launcher's own settings. An app like any other: in the list, and it can be pinned. */
+@SuppressWarnings("deprecation")
+public final class Settings extends Activity {
+    private static final int PHOTO = 1, ROLE = 2;
+    private LinearLayout page;
+    private int scrolled;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Look.read(this);
+        build();
+    }
+
+    @Override protected void onRestart() {
+        super.onRestart();
+        build(); // back from Android's settings, perhaps with something changed there
+    }
+
+    private void build() {
+        float p = Look.p;
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Look.back);
+        scroll.setClipToPadding(false);
+        scroll.setOnApplyWindowInsetsListener((v, in) -> {
+            v.setPadding(0, in.getSystemWindowInsetTop(), 0, in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
+        int bars = Look.back == 0xff000000 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        scroll.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | bars);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        int side = Math.round(18 * p);
+        page.setPadding(side, Math.round(10 * p), side, Math.round(30 * p));
+        scroll.addView(page);
+        words(R.string.settings_title, 46, true).setAccessibilityHeading(true);
+
+        head(R.string.home_app);
+        if (getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_HOME)) words(R.string.is_home, 18, false);
+        else choice(R.string.set_home, false, () -> startActivityForResult(getSystemService(RoleManager.class).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE));
+
+        head(R.string.live);
+        choice(Notes.allowed(this) ? R.string.live_on : R.string.live_off, false,
+            () -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+
+        head(R.string.background);
+        boolean dark = Look.back == 0xff000000;
+        choice(R.string.dark, dark, () -> set(edit().putBoolean("dark", true)));
+        choice(R.string.light, !dark, () -> set(edit().putBoolean("dark", false)));
+
+        head(R.string.accent);
+        GridLayout colours = new GridLayout(this);
+        colours.setColumnCount(5);
+        int cell = (Math.min(getResources().getDisplayMetrics().widthPixels, Math.round(500 * p)) - 2 * side) / 5, gap = Math.round(5 * p);
+        for (int i = 0; i < Look.ACCENTS.length; i++) {
+            int colour = Look.ACCENTS[i];
+            View v = new View(this);
+            GradientDrawable d = new GradientDrawable();
+            d.setColor(colour);
+            if (colour == Look.accent) d.setStroke(Math.round(3 * p), Look.fore);
+            v.setBackground(d);
+            v.setContentDescription(getString(R.string.accent_n, i + 1));
+            v.setSelected(colour == Look.accent);
+            v.setOnClickListener(x -> set(edit().putInt("accent", colour)));
+            GridLayout.LayoutParams at = new GridLayout.LayoutParams();
+            at.width = at.height = cell - gap;
+            at.setMargins(0, 0, gap, gap);
+            colours.addView(v, at);
+        }
+        page.addView(colours);
+
+        head(R.string.photo);
+        choice(R.string.choose_photo, false, () -> startActivityForResult(
+            new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PHOTO));
+        if (Look.photo != null) choice(R.string.remove_photo, false, () -> {
+            Look.photoFile(this).delete();
+            set(edit());
+        });
+
+        head(R.string.more_tiles);
+        for (int units = 4; units <= 8; units += 2) {
+            int n = units;
+            choice(String.valueOf(n / 2), Look.units == n, () -> set(edit().putInt("units", n)));
+        }
+        TextView about = words(R.string.about, 14, false);
+        ((ViewGroup.MarginLayoutParams) about.getLayoutParams()).topMargin = Math.round(28 * p);
+        setContentView(scroll);
+        scroll.post(() -> scroll.scrollTo(0, scrolled));
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> scrolled = y);
+    }
+
+    private SharedPreferences.Editor edit() { return Look.prefs(this).edit(); }
+
+    private void set(SharedPreferences.Editor e) {
+        int keep = scrolled;
+        Look.changed(this, e);
+        build();
+        scrolled = keep;
+    }
+
+    private TextView words(int text, float size, boolean light) { return words(getString(text), size, light); }
+
+    private TextView words(String text, float size, boolean light) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Look.fore);
+        t.setTypeface(light ? Look.light : Look.semilight);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * Look.text);
+        page.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return t;
+    }
+
+    private void head(int text) {
+        TextView t = words(text, 15, false);
+        t.setAlpha(0.65f);
+        t.setAccessibilityHeading(true);
+        t.setPadding(0, Math.round(22 * Look.p), 0, Math.round(4 * Look.p));
+    }
+
+    private void choice(int text, boolean on, Runnable then) { choice(getString(text), on, then); }
+
+    private void choice(String text, boolean on, Runnable then) {
+        TextView t = words(text, 22, false);
+        t.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        t.setSelected(on);
+        if (on) t.setTextColor(Look.accent);
+        t.setOnClickListener(v -> then.run());
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request == ROLE) build();
+        if (request != PHOTO || result != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            keep(data.getData());
+            set(edit());
+        } catch (IOException | RuntimeException e) {
+            Toast.makeText(this, R.string.cannot_read, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Our own copy, no larger than the screen needs. */
+    // ponytail: read on the main thread, a beat for a large photo; move to a thread if it is felt
+    private void keep(Uri uri) throws IOException {
+        int most = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+        Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri), (d, info, source) -> {
+            d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            float k = most / (float) Math.min(info.getSize().getWidth(), info.getSize().getHeight());
+            if (k < 1) d.setTargetSize(Math.max(1, Math.round(info.getSize().getWidth() * k)), Math.max(1, Math.round(info.getSize().getHeight() * k)));
+        });
+        try (OutputStream out = new FileOutputStream(Look.photoFile(this))) {
+            b.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        }
+    }
+}

@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.ampersanda.ztlauncher;
+
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.appwidget.AppWidgetHostView;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextUtils;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import android.view.animation.OvershootInterpolator;
+
+/** A tile on Start: an app, which turns over to show its newest notification, or a widget. */
+@SuppressLint("ViewConstructor")
+final class TileView extends MetroView {
+    private static final Paint WINDOW = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private static final Matrix AT = new Matrix(), FIT = new Matrix();
+    final Apps.App app;
+    AppWidgetHostView widget;
+    int size;
+    int row, col, x, y, w, h;
+    /** Where the tile is on the screen, for the photo seen through it. */
+    float screenX, screenY;
+    private Notes.Live live;
+    private boolean playing, back;
+    private ValueAnimator turning;
+    private final Runnable flip = this::flip;
+
+    TileView(Context c, Apps.App app, int size) {
+        super(c);
+        this.app = app;
+        this.size = size;
+        setContentDescription(app.label);
+    }
+
+    // ---- live
+
+    void live(Notes.Live next) {
+        if (widget != null || next == null && live == null) return;
+        live = next;
+        setContentDescription(live == null ? app.label
+            : app.label + ", " + getResources().getQuantityString(R.plurals.notes, live.count, live.count));
+        if (!hasBack()) front();
+        play(playing);
+        invalidate();
+    }
+
+    private boolean hasBack() { return live != null && size != Grid.SMALL && !(live.title.isEmpty() && live.text.isEmpty()); }
+
+    /** On while Start is being looked at. The times are ztMETRO's. */
+    void play(boolean on) {
+        playing = on;
+        if (!on || !hasBack()) {
+            removeCallbacks(flip);
+            if (back) front();
+        } else if (!isWaiting) {
+            later(2000 + (long) (Math.random() * 4000));
+        }
+    }
+
+    private boolean isWaiting;
+
+    private void later(long ms) {
+        isWaiting = true;
+        postDelayed(flip, ms);
+    }
+
+    @Override public boolean removeCallbacks(Runnable r) {
+        if (r == flip) isWaiting = false;
+        return super.removeCallbacks(r);
+    }
+
+    /** At once back to the front. */
+    private void front() {
+        if (turning != null) turning.cancel();
+        back = false;
+        setRotationX(0);
+        invalidate();
+    }
+
+    private void flip() {
+        isWaiting = false;
+        if (!playing || !hasBack()) return;
+        boolean toBack = !back;
+        setPivotX(w / 2f);
+        setPivotY(h / 2f);
+        setCameraDistance(getRootView().getHeight() * 1.64f);
+        turning = ValueAnimator.ofFloat(0, 180);
+        turning.setDuration(520);
+        turning.setInterpolator(new OvershootInterpolator(0.8f));
+        turning.addUpdateListener(a -> {
+            float v = (float) a.getAnimatedValue();
+            if (v > 90 && back != toBack) {
+                back = toBack;
+                invalidate();
+            }
+            setRotationX(v > 90 ? v - 180 : v);
+        });
+        turning.start();
+        later(toBack ? 5000 + (long) (Math.random() * 3000) : 4000 + (long) (Math.random() * 6000));
+    }
+
+    // ---- a widget
+
+    void hold(AppWidgetHostView v) {
+        widget = v;
+        addView(v);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override protected void onSizeChanged(int nw, int nh, int ow, int oh) {
+        super.onSizeChanged(nw, nh, ow, oh);
+        if (widget == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int dw = Math.round(nw / d), dh = Math.round(nh / d);
+        post(() -> widget.updateAppWidgetSize(null, dw, dh, dw, dh));
+    }
+
+    private float downX, downY;
+    private final Runnable held = this::performLongClick;
+
+    /** A widget takes the touches itself, so a long press on it is noticed on the way in. */
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (widget == null) return false;
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            postDelayed(held, ViewConfiguration.getLongPressTimeout());
+        } else if (action != MotionEvent.ACTION_MOVE
+                || Math.hypot(e.getX() - downX, e.getY() - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+            removeCallbacks(held);
+        }
+        return false;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(held);
+        removeCallbacks(flip);
+        super.onDetachedFromWindow();
+    }
+
+    // ---- drawing
+
+    @Override protected void onDraw(Canvas c) {
+        if (widget != null) return;
+        float p = Look.p;
+        PAINT.setStyle(Paint.Style.FILL);
+        if (Look.photo != null) {
+            // a window onto the photo, darkened a little for the label
+            Look.photo.getLocalMatrix(FIT);
+            AT.set(FIT);
+            AT.postTranslate(-screenX, -screenY);
+            Look.photo.setLocalMatrix(AT);
+            WINDOW.setShader(Look.photo);
+            c.drawRect(0, 0, w, h, WINDOW);
+            Look.photo.setLocalMatrix(FIT);
+            PAINT.setColor(back ? 0x73000000 : 0x26000000);
+            c.drawRect(0, 0, w, h, PAINT);
+        } else {
+            PAINT.setColor(Look.accent);
+            c.drawRect(0, 0, w, h, PAINT);
+        }
+        if (size == Grid.SMALL) {
+            glyph(c, app, w / 2f, h / 2f, h * 0.48f);
+        } else {
+            if (back) words(c);
+            else glyph(c, app, w / 2f, h * 0.44f, h * 0.4f);
+            words(c, app.label, Look.regular, 13, 8 * p, h - 10 * p, w - 16 * p, 0xffffffff);
+        }
+        if (live != null && !back) {
+            String count = live.count > 99 ? "99+" : String.valueOf(live.count);
+            float text = size == Grid.SMALL ? 16 : 22;
+            PAINT.setTypeface(Look.light);
+            PAINT.setTextSize(text * Look.text);
+            float wide = PAINT.measureText(count) + 1;
+            words(c, count, Look.light, text, w - 8 * p - wide, 4 * p + text * Look.text, wide, 0xffffffff);
+        }
+    }
+
+    private void words(Canvas c) {
+        float p = Look.p, y = 8 * p, text = (size == Grid.WIDE ? 17 : 14) * Look.text;
+        PAINT.setColor(0xffffffff);
+        PAINT.setTextSize(text);
+        for (String s : new String[] {live.title, live.text}) {
+            int lines = Math.min(s == live.title ? 1 : 5, (int) ((h - 27 * p - y) / (text * 1.3f)));
+            if (s.isEmpty() || lines < 1) continue;
+            PAINT.setTypeface(s == live.title ? Look.regular : Look.semilight);
+            StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), PAINT, Math.max(1, Math.round(w - 16 * p)))
+                .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build();
+            c.save();
+            c.translate(8 * p, y);
+            l.draw(c);
+            c.restore();
+            y += l.getHeight() + 2 * p;
+        }
+    }
+}

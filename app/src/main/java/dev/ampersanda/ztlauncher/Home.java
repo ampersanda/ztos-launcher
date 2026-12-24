@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.ampersanda.ztlauncher;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.ActivityOptions;
+import android.app.AlertDialog;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.LauncherApps;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ShortcutInfo;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.MediaStore;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ListView;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** The home screen: Start on the left, the app list on the right. */
+public final class Home extends Activity implements StartGrid.Host, AppList.Host {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private Pager pager;
+    private ScrollView scroll;
+    private StartGrid grid;
+    private AppList list;
+    private Letters letters;
+    private LauncherApps launcher;
+    private Widgets widgets;
+    private ValueAnimator turn;
+    private PopupMenu menu;
+    private int stamp = -1;
+    /** The tiles have swung away and nothing is to be seen until we are back. */
+    private boolean away;
+    private boolean loaded;
+    private boolean wide;
+    private int narrow;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(null);
+        launcher = getSystemService(LauncherApps.class);
+        launcher.registerCallback(packages, main);
+        widgets = new Widgets(this, id -> pin(widgets.tile(Widgets.key(id), -1)));
+        Notes.changed = () -> grid.live();
+        build();
+    }
+
+    @Override protected void onDestroy() {
+        launcher.unregisterCallback(packages);
+        Notes.changed = () -> { };
+        main.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private void build() {
+        Look.read(this);
+        stamp = Look.stamp;
+        wide = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        narrow = getResources().getConfiguration().smallestScreenWidthDp;
+        if (turn != null) turn.cancel();
+        away = false;
+        letters = null;
+        loaded = false;
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Look.back);
+        root.setClipChildren(false);
+        // the bars are the system's: nothing of ours goes under them, or under the keyboard
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
+        int bars = Look.back == 0xff000000 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | bars);
+        getWindow().setNavigationBarContrastEnforced(false);
+        grid = new StartGrid(this, this);
+        scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        scroll.addView(grid);
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> grid.scrolled());
+        list = new AppList(this, this);
+        pager = new Pager(this);
+        pager.addView(scroll);
+        pager.addView(list);
+        pager.locked = () -> grid.editing() || list.searching() || letters != null && letters.getParent() != null || turning();
+        root.addView(pager);
+        setContentView(root);
+        load();
+    }
+
+    private boolean turning() { return away || turn != null && turn.isRunning(); }
+
+    // ---- apps and tiles
+
+    private final LauncherApps.Callback packages = new LauncherApps.Callback() {
+        @Override public void onPackageRemoved(String p, UserHandle u) { changed(p); }
+        @Override public void onPackageAdded(String p, UserHandle u) { changed(p); }
+        @Override public void onPackageChanged(String p, UserHandle u) { changed(p); }
+        @Override public void onPackagesAvailable(String[] ps, UserHandle u, boolean replacing) { for (String p : ps) changed(p); }
+        @Override public void onPackagesUnavailable(String[] ps, UserHandle u, boolean replacing) { }
+    };
+
+    private final Runnable reload = this::load;
+
+    private void changed(String pkg) {
+        Apps.forget(pkg);
+        main.removeCallbacks(reload);
+        main.postDelayed(reload, 400);
+    }
+
+    private void load() {
+        SharedPreferences prefs = Look.prefs(this);
+        String saved = prefs.getString("tiles", null);
+        Set<String> first = new HashSet<>();
+        List<String[]> want = new ArrayList<>();
+        if (saved != null) for (String line : saved.split("[;\n]")) {
+            if (!line.trim().matches("[0-3] \\S+")) continue;
+            String[] f = line.trim().split(" ", 2);
+            want.add(f);
+            first.add(f[1]);
+        }
+        StartGrid into = grid;
+        AppList rows = list;
+        Apps.load(getApplicationContext(), first, Math.round(72 * Look.p), apps -> {
+            if (into != grid || isDestroyed()) return;
+            Map<String, Apps.App> by = new HashMap<>();
+            for (Apps.App a : apps) by.put(a.key, a);
+            List<TileView> tiles = new ArrayList<>();
+            if (saved == null) usual(apps, tiles);
+            for (String[] f : want) {
+                int size = Math.max(0, Math.min(Grid.LARGE, f[0].charAt(0) - '0'));
+                Apps.App a = by.get(f[1]);
+                TileView t = Widgets.is(f[1]) ? widgets.tile(f[1], size) : a == null ? null : new TileView(this, a, Math.min(size, Grid.WIDE));
+                if (t != null) tiles.add(t);
+            }
+            widgets.keepOnly(first);
+            into.set(tiles);
+            rows.set(apps);
+            loaded = true;
+        }, () -> {
+            for (TileView t : into.tiles) t.invalidate();
+            rows.look();
+        });
+    }
+
+    /** The first Start: what a phone usually has, as far as this one has it. */
+    private void usual(List<Apps.App> apps, List<TileView> tiles) {
+        Intent[] ask = {
+            new Intent(Intent.ACTION_DIAL), new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+            new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            category(Intent.CATEGORY_APP_CONTACTS), category(Intent.CATEGORY_APP_CALENDAR), category(Intent.CATEGORY_APP_GALLERY),
+            category(Intent.CATEGORY_APP_MUSIC), category(Intent.CATEGORY_APP_MARKET), new Intent(android.provider.Settings.ACTION_SETTINGS),
+            new Intent(this, Settings.class) };
+        int[] size = {1, 1, 1, 0, 0, 0, 0, 2, 1, 1, 1};
+        Set<String> done = new HashSet<>();
+        for (int i = 0; i < ask.length; i++) {
+            ResolveInfo r = getPackageManager().resolveActivity(ask[i], 0);
+            if (r == null) continue;
+            for (Apps.App a : apps) {
+                if (a.user.equals(android.os.Process.myUserHandle()) && a.component.getPackageName().equals(r.activityInfo.packageName) && done.add(a.key)) {
+                    tiles.add(new TileView(this, a, size[i]));
+                    break;
+                }
+            }
+        }
+    }
+
+    private static Intent category(String c) { return new Intent(Intent.ACTION_MAIN).addCategory(c); }
+
+    @Override public void save() {
+        StringBuilder s = new StringBuilder();
+        for (TileView t : grid.tiles) s.append(t.size).append(' ').append(t.app.key).append(';'); // no line breaks: Android pads them when it writes the file
+        Look.prefs(this).edit().putString("tiles", s.toString()).apply();
+    }
+
+    // ---- opening and coming back
+
+    @Override public void open(TileView t) { open(t.app, t); }
+
+    @Override public void open(Apps.App app, View from) {
+        if (turning()) return;
+        away = true;
+        turn = Turn.run(parts(), from, false, root.getWidth(), root.getHeight(), () -> {
+            try {
+                launcher.startMainActivity(app.component, app.user, null,
+                    ActivityOptions.makeCustomAnimation(this, R.anim.app_in, R.anim.stay).toBundle());
+            } catch (RuntimeException e) { // gone, or its profile is locked
+                Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
+                comeBack();
+            }
+        });
+    }
+
+    /** What is on the screen and swings: tiles, or rows of the list. */
+    private List<Turn.Part> parts() {
+        List<Turn.Part> parts = new ArrayList<>();
+        int[] at = new int[2];
+        if (pager.page < 0.5f) {
+            grid.getLocationInWindow(at);
+            for (TileView t : grid.tiles) {
+                if (at[1] + t.y + t.h > 0 && at[1] + t.y < root.getHeight()) parts.add(new Turn.Part(t, at[0] + t.x, at[1] + t.y, t.size == Grid.SMALL, false, t.row == 0 && t.col == 0));
+            }
+            parts.add(new Turn.Part(grid.arrow, at[0] + grid.arrow.getLeft(), at[1] + grid.arrow.getTop(), true, false, false));
+        } else {
+            ListView rows = list.list;
+            rows.getLocationInWindow(at);
+            for (int i = 0; i < rows.getChildCount(); i++) {
+                View v = rows.getChildAt(i);
+                parts.add(new Turn.Part(v, at[0], at[1] + v.getTop(), true, true, false));
+            }
+            if (!list.searching()) parts.add(new Turn.Part(list.search, at[0] + list.search.getLeft(), at[1] + list.search.getTop(), true, true, false));
+        }
+        return parts;
+    }
+
+    private void comeBack() {
+        if (turn != null) turn.cancel();
+        away = false;
+        // whatever swung out may not be what comes in: Home goes to Start
+        for (TileView t : grid.tiles) Turn.rest(t);
+        Turn.rest(grid.arrow);
+        for (int i = 0; i < list.list.getChildCount(); i++) Turn.rest(list.list.getChildAt(i));
+        Turn.rest(list.search);
+        if (!loaded || root.getWidth() == 0) return;
+        turn = Turn.run(parts(), null, true, root.getWidth(), root.getHeight(), () -> { });
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (stamp != Look.prefs(this).getInt("stamp", 0)) build();
+        else if (away) comeBack();
+        grid.play(true);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        grid.play(false);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        widgets.host.startListening();
+    }
+
+    /** Turned, or on another screen: laid out anew, on the same page. */
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (root.getWidth() == 0 || (c.orientation == Configuration.ORIENTATION_LANDSCAPE) == wide && Math.abs(c.smallestScreenWidthDp - narrow) < 2) return;
+        int page = Math.round(pager.page);
+        dropAll();
+        build();
+        pager.go(page, false);
+        grid.play(hasWindowFocus());
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        widgets.host.stopListening();
+        dropAll();
+        // so that the next time Start is shown the tiles come in, however it was left
+        if (!away && loaded) {
+            if (turn != null) turn.cancel();
+            away = true;
+            for (Turn.Part p : parts()) p.view.setAlpha(0);
+        }
+    }
+
+    /** The Home gesture or button. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        boolean here = !away && hasWindowFocus();
+        dropAll();
+        pager.go(0, here);
+        if (here) scroll.smoothScrollTo(0, 0);
+        else scroll.scrollTo(0, 0);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (letters != null && letters.getParent() != null) letters.close();
+        else if (list.searching()) list.searchEnd();
+        else if (grid.editing()) grid.endEdit();
+        else if (pager.page > 0) pager.go(0, true);
+    }
+
+    // ---- the list
+
+    @Override public void gone(TileView t) {
+        if (t.widget != null) widgets.delete(t.app.key);
+    }
+
+    private void pin(TileView t) {
+        if (t == null) return;
+        grid.pin(t);
+        pager.go(0, true);
+        scroll.post(() -> scroll.smoothScrollTo(0, grid.getHeight()));
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) { widgets.result(request, result); }
+
+    @Override public void toList() { pager.go(1, true); }
+
+    /** Whatever is open over Start or the list. */
+    private void dropAll() {
+        if (menu != null) menu.dismiss();
+        grid.endEdit();
+        list.searchEnd();
+        dropLetters();
+    }
+
+    private void dropLetters() {
+        if (letters != null && letters.getParent() != null) root.removeView(letters);
+        letters = null;
+    }
+
+    @Override public void letters() {
+        dropLetters();
+        letters = new Letters(this, list::has, list::jump);
+        root.addView(letters);
+        letters.open();
+    }
+
+    /** What the app offers to do at once, four at most. Android tells only the home app. */
+    private List<ShortcutInfo> shortcuts(Apps.App app) {
+        try {
+            if (!launcher.hasShortcutHostPermission()) return new ArrayList<>();
+            List<ShortcutInfo> all = launcher.getShortcuts(new LauncherApps.ShortcutQuery().setActivity(app.component)
+                .setPackage(app.component.getPackageName())
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST | LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC), app.user);
+            if (all == null) return new ArrayList<>();
+            all = new ArrayList<>(all);
+            all.removeIf(s -> !s.isEnabled() || s.getShortLabel() == null);
+            all.sort((a, b) -> a.isDeclaredInManifest() != b.isDeclaredInManifest() ? (a.isDeclaredInManifest() ? -1 : 1) : a.getRank() - b.getRank());
+            return all.subList(0, Math.min(4, all.size()));
+        } catch (RuntimeException e) {
+            return new ArrayList<>(); // the profile is locked
+        }
+    }
+
+    @Override public void menu(Apps.App app, View row) {
+        // a small anchor by the name: the row itself is as wide as the screen
+        PopupMenu m = menu = new PopupMenu(this, row, android.view.Gravity.END);
+        for (ShortcutInfo s : shortcuts(app)) {
+            m.getMenu().add(s.getShortLabel()).setOnMenuItemClickListener(i -> {
+                try {
+                    launcher.startShortcut(s, null, null);
+                } catch (RuntimeException e) {
+                    Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            });
+        }
+        TileView pinned = null;
+        for (TileView t : grid.tiles) if (t.app.key.equals(app.key)) pinned = t;
+        TileView on = pinned;
+        m.getMenu().add(on == null ? R.string.pin : R.string.unpin).setOnMenuItemClickListener(i -> {
+            if (on != null) grid.remove(on);
+            else pin(new TileView(this, app, Grid.MEDIUM));
+            return true;
+        });
+        List<AppWidgetProviderInfo> found = widgets.of(app);
+        if (!found.isEmpty()) m.getMenu().add(R.string.add_widget).setOnMenuItemClickListener(i -> {
+            if (found.size() == 1) {
+                widgets.add(found.get(0));
+                return true;
+            }
+            String[] names = new String[found.size()];
+            for (int k = 0; k < names.length; k++) names[k] = found.get(k).loadLabel(getPackageManager());
+            new AlertDialog.Builder(this).setTitle(R.string.add_widget).setItems(names, (d, k) -> widgets.add(found.get(k))).show();
+            return true;
+        });
+        m.getMenu().add(R.string.app_info).setOnMenuItemClickListener(i -> {
+            launcher.startAppDetailsActivity(app.component, app.user, null, null);
+            return true;
+        });
+        if (!app.system) m.getMenu().add(R.string.uninstall).setOnMenuItemClickListener(i -> {
+            startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.getPackageName(), null))
+                .putExtra(Intent.EXTRA_USER, app.user));
+            return true;
+        });
+        m.show();
+    }
+}

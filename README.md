@@ -1,0 +1,47 @@
+# ztOS Launcher
+
+An Android home screen in the style of ztMETRO, the shell of [ztOS](https://github.com/Noxyntious/ztOS). Works on Android 10 and later.
+
+Experimental. Tested on an Android 16 emulator and opened on a Pixel 6.
+
+![Start](docs/start.png)
+
+## What works
+
+- Start with small, medium and wide tiles
+- Hold a tile to move, resize or unpin
+- App list with letters and search
+- Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
+- Tiles show how many notifications an app has and turn over to show the newest one
+- Widgets as medium, wide or large tiles
+- White icons for almost every app, made from the app's own icon when there is no white one
+- Tiles swing away when an app opens and swing back afterwards
+- 20 accent colours, dark or light background, a photo behind the tiles and 2 to 4 tiles in a row
+- Portrait and landscape
+
+Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and has no internet permission.
+
+App shortcuts appear once the launcher is your home app, because Android only gives them to the home app.
+
+## What is missing
+
+- The ztOS lock screen and action centre, because Android keeps those for the system
+- The ztOS keyboard, which would be a separate app
+- Shortcuts that apps ask to place on the home screen, such as websites from Chrome
+
+## Build
+
+Needs JDK 17 and the Android SDK.
+
+    ./gradlew assembleDebug
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+Then open "Launcher settings" and tap "use as home app".
+
+For a release build, run `./gradlew assembleRelease`. The APK is signed when `~/.android/ztlauncher/signing.properties` has `storeFile` and `password` lines for a keystore with the alias `ztlauncher`.
+
+`tests/run.sh` checks the tile layout and the icon shapes without a phone.
+
+## Licence
+
+GNU GPL version 3 or later, see `LICENSE`. The tile layout, colours, sizes, icon shapes and animation curves are ported from ztMETRO and ztapps (GPL 2 or later) to Java. The Selawik font is by Microsoft under the SIL Open Font License, see `LICENSE-Selawik.txt`.

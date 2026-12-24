@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">ztOS Launcher</string>
+    <string name="settings_name">Launcher settings</string>
+    <string name="settings_title">settings</string>
+    <string name="all_apps">All apps</string>
+    <string name="search">Search apps</string>
+    <string name="unpin">Unpin from Start</string>
+    <string name="resize">Change tile size</string>
+    <string name="pin">Pin to Start</string>
+    <string name="app_info">App info</string>
+    <string name="uninstall">Uninstall</string>
+    <string name="cannot_open">This app can\'t be opened</string>
+    <string name="cannot_read">This photo can\'t be opened</string>
+    <string name="jump">%s, jump to a letter</string>
+    <string name="other_letters">Other letters</string>
+    <string name="accent">accent colour</string>
+    <string name="accent_n">Accent colour %d</string>
+    <string name="background">background</string>
+    <string name="dark">dark</string>
+    <string name="light">light</string>
+    <string name="photo">photo behind the tiles</string>
+    <string name="choose_photo">choose photo</string>
+    <string name="remove_photo">remove photo</string>
+    <string name="more_tiles">tiles in a row</string>
+    <string name="home_app">home app</string>
+    <string name="set_home">use as home app</string>
+    <string name="is_home">This is your home app</string>
+    <string name="about">Based on ztMETRO from ztOS. Free software under the GNU GPL version 3 or later.</string>
+    <string name="add_widget">Add widget</string>
+    <string name="live">notifications on tiles</string>
+    <string name="live_on">on, change in Android settings</string>
+    <string name="live_off">turn on in Android settings</string>
+    <plurals name="notes">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
+</resources>

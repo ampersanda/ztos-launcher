@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.ampersanda.ztlauncher'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.ampersanda.ztlauncher'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+    // The signing key stays outside the project. Without one the release APK is left unsigned.
+    def signing = file("${System.getProperty('user.home')}/.android/ztlauncher/signing.properties")
+    if (signing.exists()) {
+        def key = new Properties()
+        signing.withInputStream { key.load(it) }
+        signingConfigs { release { storeFile file(key.storeFile); storePassword key.password; keyAlias 'ztlauncher'; keyPassword key.password } }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.findByName('release')
+        }
+    }
+    compileOptions { sourceCompatibility 17; targetCompatibility 17 }
+}

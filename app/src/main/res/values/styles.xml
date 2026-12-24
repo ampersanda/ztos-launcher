@@ -1,0 +1,12 @@
+<resources>
+    <style name="Metro" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#1ba1e2</item>
+    </style>
+    <!-- Start covers the wallpaper, but this is how Android knows to open and close apps as from a home screen. -->
+    <style name="Metro.Home">
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
+</resources>
