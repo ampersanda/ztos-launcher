@@ -166,7 +166,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
             category(Intent.CATEGORY_APP_CONTACTS), category(Intent.CATEGORY_APP_CALENDAR), category(Intent.CATEGORY_APP_GALLERY),
             category(Intent.CATEGORY_APP_MUSIC), category(Intent.CATEGORY_APP_MARKET), new Intent(android.provider.Settings.ACTION_SETTINGS),
             new Intent(this, Settings.class) };
-        int[] size = {1, 1, 1, 0, 0, 0, 0, 2, 1, 1, 1};
+        int[] size = {1, 1, 1, 0, 0, 0, 1, 2, 1, 1, 1}; // the gallery medium: a small tile shows no photos
         Set<String> done = new HashSet<>();
         for (int i = 0; i < ask.length; i++) {
             ResolveInfo r = getPackageManager().resolveActivity(ask[i], 0);
@@ -245,6 +245,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         if (stamp != Look.prefs(this).getInt("stamp", 0)) build();
         else if (away) comeBack();
         grid.play(true);
+        Photos.load(getApplicationContext(), Look.narrow / 2, () -> grid.shots());
     }
 
     @Override protected void onPause() {

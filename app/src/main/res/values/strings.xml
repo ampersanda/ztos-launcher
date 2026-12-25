@@ -30,8 +30,14 @@
     <string name="live">notifications on tiles</string>
     <string name="live_on">on, change in Android settings</string>
     <string name="live_off">turn on in Android settings</string>
+    <string name="shots">newest photos on the gallery tile</string>
+    <string name="shots_off">turn on</string>
     <plurals name="notes">
         <item quantity="one">%d notification</item>
         <item quantity="other">%d notifications</item>
     </plurals>
+    <string name="widgets">widgets</string>
+    <string name="widgets_own">as the app draws them</string>
+    <string name="widgets_square">on a tile</string>
+    <string name="widgets_corner">corners: %d (0 is square)</string>
 </resources>

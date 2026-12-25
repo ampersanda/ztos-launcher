@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ampersanda.ztlauncher;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.appwidget.AppWidgetHostView;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextUtils;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewOutlineProvider;
+import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
 
-/** A tile on Start: an app, which turns over to show its newest notification, or a widget. */
+/** A tile on Start: an app, which turns over to show its newest notification, or a widget. The gallery's tile goes through the newest photos. */
 @SuppressLint("ViewConstructor")
 final class TileView extends MetroView {
     private static final Paint WINDOW = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -61,6 +68,7 @@ final class TileView extends MetroView {
         } else if (!isWaiting) {
             later(2000 + (long) (Math.random() * 4000));
         }
+        cycle(on && pictures());
     }
 
     private boolean isWaiting;
@@ -105,11 +113,85 @@ final class TileView extends MetroView {
         later(toBack ? 5000 + (long) (Math.random() * 3000) : 4000 + (long) (Math.random() * 6000));
     }
 
+    // ---- the gallery's tile, as the Photos tile of Windows Phone 8: a photo drifts up, the next one comes in from below
+
+    private static final Matrix PLACE = new Matrix();
+    private int shot;
+    private float pass;
+    private boolean cycling;
+    private ValueAnimator passing;
+    private final Runnable next = this::next;
+
+    private boolean pictures() {
+        return widget == null && size != Grid.SMALL && !Photos.shots.isEmpty() && Photos.galleries.contains(app.component.getPackageName());
+    }
+
+    private void cycle(boolean on) {
+        if (on == cycling) return;
+        cycling = on;
+        removeCallbacks(next);
+        if (on) {
+            postDelayed(next, 3000 + (long) (Math.random() * 3000));
+        } else {
+            if (passing != null) passing.cancel();
+            pass = 0;
+            invalidate();
+        }
+    }
+
+    private void next() {
+        if (Photos.shots.size() < 2) return;
+        passing = ValueAnimator.ofFloat(0, 1);
+        passing.setDuration(2600);
+        passing.setInterpolator(new LinearInterpolator());
+        passing.addUpdateListener(a -> {
+            pass = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        passing.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator a) {
+                if (!cycling) return; // stopped, not finished
+                shot++;
+                pass = 0;
+                invalidate();
+                postDelayed(next, 3000 + (long) (Math.random() * 3000));
+            }
+        });
+        passing.start();
+    }
+
+    private void picture(Canvas c, int at, float drift, float down) {
+        Bitmap b = Photos.shots.get(at % Photos.shots.size());
+        float[] fit = Grid.cover(b.getWidth(), b.getHeight(), w, h, drift);
+        PLACE.setScale(fit[0], fit[0]);
+        PLACE.postTranslate(fit[1], fit[2] + down);
+        c.drawBitmap(b, PLACE, WINDOW);
+    }
+
+    /** The last 600 ms of a pass are the next photo coming in, slowing as it arrives. */
+    private void pictures(Canvas c) {
+        float in = Math.max(0, (pass - 1) * 2600 / 600 + 1), left = (1 - in) * (1 - in);
+        WINDOW.setShader(null);
+        c.save();
+        c.clipRect(0, 0, w, h);
+        picture(c, shot, pass, 0);
+        if (in > 0) picture(c, shot + 1, 0, h * left);
+        c.restore();
+        PAINT.setColor(0x26000000); // darkened a little for the label
+        c.drawRect(0, 0, w, h, PAINT);
+    }
+
     // ---- a widget
 
     void hold(AppWidgetHostView v) {
         widget = v;
         addView(v);
+        if (!Look.square) return;
+        // the whole tile cut to the chosen corner, whatever the widget draws
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline o) { o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Look.corner * Look.p); }
+        });
+        setClipToOutline(true);
     }
 
     @SuppressWarnings("deprecation")
@@ -142,16 +224,20 @@ final class TileView extends MetroView {
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(held);
         removeCallbacks(flip);
+        cycle(false);
         super.onDetachedFromWindow();
     }
 
     // ---- drawing
 
     @Override protected void onDraw(Canvas c) {
-        if (widget != null) return;
+        if (widget != null && !Look.square) return;
         float p = Look.p;
         PAINT.setStyle(Paint.Style.FILL);
-        if (Look.photo != null) {
+        boolean pictures = !back && pictures();
+        if (pictures) {
+            pictures(c);
+        } else if (Look.photo != null) {
             // a window onto the photo, darkened a little for the label
             Look.photo.getLocalMatrix(FIT);
             AT.set(FIT);
@@ -166,11 +252,12 @@ final class TileView extends MetroView {
             PAINT.setColor(Look.accent);
             c.drawRect(0, 0, w, h, PAINT);
         }
+        if (widget != null) return; // the widget draws itself on the tile
         if (size == Grid.SMALL) {
             glyph(c, app, w / 2f, h / 2f, h * 0.48f);
         } else {
             if (back) words(c);
-            else glyph(c, app, w / 2f, h * 0.44f, h * 0.4f);
+            else if (!pictures) glyph(c, app, w / 2f, h * 0.44f, h * 0.4f);
             words(c, app.label, Look.regular, 13, 8 * p, h - 10 * p, w - 16 * p, 0xffffffff);
         }
         if (live != null && !back) {

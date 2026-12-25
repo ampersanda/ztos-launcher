@@ -26,7 +26,12 @@ final class Look {
     /** The screen's short side, in pixels. Tiles keep their size when the phone is turned. */
     static int narrow;
     static float text;
+    static final int MAX_CORNER = 32;
     static int accent, back, fore, units;
+    /** Widgets with square corners on a tile of their own, or as their apps draw them. */
+    static boolean square;
+    /** How round the corners of such a widget's tile are, in points. 0 is square. */
+    static int corner;
     static BitmapShader photo;
     static int stamp;
 
@@ -52,6 +57,8 @@ final class Look {
         back = dark ? Color.BLACK : Color.WHITE;
         fore = dark ? Color.WHITE : Color.BLACK;
         units = s.getInt("units", 6);
+        square = s.getBoolean("square", false);
+        corner = Math.max(0, Math.min(MAX_CORNER, s.getInt("corner", 0)));
         stamp = s.getInt("stamp", 0);
         photo = null;
         Bitmap b = photoFile(c).exists() ? BitmapFactory.decodeFile(photoFile(c).getPath()) : null;

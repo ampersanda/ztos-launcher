@@ -6,8 +6,19 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.DrawableWrapper;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -26,8 +37,107 @@ final class Widgets {
     Widgets(Activity a, IntConsumer added) {
         activity = a;
         this.added = added;
-        host = new AppWidgetHost(a.getApplicationContext(), 1);
+        host = new AppWidgetHost(a.getApplicationContext(), 1) {
+            @Override protected AppWidgetHostView onCreateView(Context c, int id, AppWidgetProviderInfo info) { return new Square(c); }
+        };
         manager = AppWidgetManager.getInstance(a);
+    }
+
+    /** A widget with square corners, as tiles have. */
+    private static final class Square extends AppWidgetHostView {
+        Square(Context c) { super(c); }
+
+        @Override public void updateAppWidget(RemoteViews views) {
+            super.updateAppWidget(views);
+            if (Look.square) post(() -> square(this));
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            if (Look.square) square(this);
+        }
+
+        private void square(Square all) {
+            View content = getChildCount() > 0 ? getChildAt(0) : null;
+            if (content != null) {
+                content.setScaleX(1);
+                content.setScaleY(1);
+                content.setTranslationX(0);
+                content.setTranslationY(0);
+            }
+            square((View) all);
+        }
+
+        // ponytail: only backgrounds nearly as wide as the tile, so small round buttons stay round.
+        // A background that is a picture with rounded corners: a plain one gets its own colour
+        // behind it, and a photo is enlarged until its corners are outside the tile, which cuts
+        // a little off its edges.
+        private void square(View v) {
+            v.setClipToOutline(false);
+            if (v.getWidth() >= getWidth() * 0.8f) {
+                square(v.getBackground());
+                if (v instanceof ImageView && v.getHeight() >= getHeight() * 0.8f) {
+                    Drawable d = ((ImageView) v).getDrawable();
+                    square(d);
+                    if (d instanceof BitmapDrawable) fill((ImageView) v, ((BitmapDrawable) d).getBitmap());
+                }
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) square(g.getChildAt(i));
+            }
+        }
+
+        private Bitmap seen;
+        private int round;
+        private boolean plain;
+
+        private void fill(ImageView v, Bitmap b) {
+            if (b == null || b.getWidth() < 8 || b.getHeight() < 8) return;
+            if (b != seen) {
+                seen = b;
+                round = 0;
+                try {
+                    Bitmap px = b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b;
+                    int w = px.getWidth(), h = px.getHeight(), edge = px.getPixel(w / 2, 1);
+                    // how far along the top the corner is see-through
+                    while (round < w / 2 && px.getPixel(round, 0) >>> 24 < 128) round++;
+                    plain = edge >>> 24 == 255 && edge == px.getPixel(w / 2, h - 2) && edge == px.getPixel(1, h / 2) && edge == px.getPixel(w - 2, h / 2);
+                    if (plain) v.setTag(edge);
+                } catch (RuntimeException e) {
+                    round = 0; // a picture that cannot be read keeps its corners
+                }
+            }
+            if (round == 0) return;
+            if (plain) {
+                if (v.getBackground() == null) v.setBackgroundColor((Integer) v.getTag());
+                return;
+            }
+            android.graphics.Rect at = new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight());
+            offsetDescendantRectToMyCoords(v, at);
+            View content = getChildAt(0);
+            // a square inside the rounded picture touches the arcs 0.3 of the radius in from the edges
+            float in = v.getImageMatrix().mapRadius(round) * 0.3f + 1;
+            if (at.width() <= 4 * in || at.height() <= 4 * in) return;
+            float k = Math.max(getWidth() / (at.width() - 2 * in), getHeight() / (at.height() - 2 * in));
+            content.setPivotX(at.exactCenterX() - content.getLeft());
+            content.setPivotY(at.exactCenterY() - content.getTop());
+            content.setScaleX(k);
+            content.setScaleY(k);
+            content.setTranslationX(getWidth() / 2f - at.exactCenterX());
+            content.setTranslationY(getHeight() / 2f - at.exactCenterY());
+        }
+
+        private static void square(Drawable d) {
+            if (d instanceof GradientDrawable) {
+                ((GradientDrawable) d.mutate()).setCornerRadius(0);
+            } else if (d instanceof LayerDrawable) {
+                LayerDrawable l = (LayerDrawable) d;
+                for (int i = 0; i < l.getNumberOfLayers(); i++) square(l.getDrawable(i));
+            } else if (d instanceof DrawableWrapper) {
+                square(((DrawableWrapper) d).getDrawable());
+            }
+        }
     }
 
     static boolean is(String key) { return key.startsWith(KEY); }

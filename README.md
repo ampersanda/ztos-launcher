@@ -13,13 +13,16 @@ Experimental. Tested on an Android 16 emulator and opened on a Pixel 6.
 - App list with letters and search
 - Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
 - Tiles show how many notifications an app has and turn over to show the newest one
-- Widgets as medium, wide or large tiles
+- The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
+- Widgets as medium, wide or large tiles, with square corners or a corner size of your choice in the settings
 - White icons for almost every app, made from the app's own icon when there is no white one
 - Tiles swing away when an app opens and swing back afterwards
 - 20 accent colours, dark or light background, a photo behind the tiles and 2 to 4 tiles in a row
 - Portrait and landscape
 
 Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and has no internet permission.
+
+Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.
 
 App shortcuts appear once the launcher is your home app, because Android only gives them to the home app.
 

@@ -42,6 +42,12 @@ final class Grid {
         return rows;
     }
 
+    /** A picture bw by bh filling a tile w by h, with a little over to drift up through as drift goes from 0 to 1: scale, left, top. */
+    static float[] cover(int bw, int bh, int w, int h, float drift) {
+        float room = h * 0.08f, k = Math.max(w / (float) bw, (h + room) / bh);
+        return new float[] {k, (w - bw * k) / 2, (h - bh * k) / 2 + room * (0.5f - drift)};
+    }
+
     private static boolean free(boolean[][] taken, int r, int c, int w, int h) {
         for (int y = r; y < r + h; y++) for (int x = c; x < c + w; x++) if (taken[y][x]) return false;
         return true;

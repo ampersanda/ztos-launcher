@@ -196,6 +196,14 @@ final class StartGrid extends ViewGroup {
         for (TileView t : tiles) t.play(on && edit == null);
     }
 
+    /** The newest photos are others than before. */
+    void shots() {
+        for (TileView t : tiles) {
+            t.play(playing && edit == null);
+            t.invalidate();
+        }
+    }
+
     void live() {
         for (TileView t : tiles) t.live(Notes.of(t.app));
     }

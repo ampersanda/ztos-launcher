@@ -27,6 +27,14 @@ public class GridCheck {
                 seen[r[i] + y][c[i] + x] = true;
             }
         }
+        // a photo covers its tile from the start of its drift to the end, whatever its shape
+        for (int run = 0; run < 5000; run++) {
+            int bw = 1 + random.nextInt(4000), bh = 1 + random.nextInt(4000), w = 1 + random.nextInt(1200), h = 1 + random.nextInt(1200);
+            for (float drift = 0; drift <= 1; drift += 0.5f) {
+                float[] f = Grid.cover(bw, bh, w, h, drift);
+                check(f[1] <= 0.01f && f[2] <= 0.01f && f[1] + bw * f[0] >= w - 0.01f && f[2] + bh * f[0] >= h - 0.01f, "photo leaves a gap");
+            }
+        }
         System.out.println("grid ok");
     }
 

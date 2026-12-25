@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.FileOutputStream;
@@ -25,7 +26,7 @@ import java.io.OutputStream;
 /** The launcher's own settings. An app like any other: in the list, and it can be pinned. */
 @SuppressWarnings("deprecation")
 public final class Settings extends Activity {
-    private static final int PHOTO = 1, ROLE = 2;
+    private static final int PHOTO = 1, ROLE = 2, SHOTS = 3;
     private LinearLayout page;
     private int scrolled;
 
@@ -66,6 +67,10 @@ public final class Settings extends Activity {
         choice(Notes.allowed(this) ? R.string.live_on : R.string.live_off, false,
             () -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
 
+        head(R.string.shots);
+        if (Photos.allowed(this)) choice(R.string.live_on, false, this::appSettings);
+        else choice(R.string.shots_off, false, () -> requestPermissions(Photos.permissions(), SHOTS));
+
         head(R.string.background);
         boolean dark = Look.back == 0xff000000;
         choice(R.string.dark, dark, () -> set(edit().putBoolean("dark", true)));
@@ -91,6 +96,26 @@ public final class Settings extends Activity {
             colours.addView(v, at);
         }
         page.addView(colours);
+
+        head(R.string.widgets);
+        choice(R.string.widgets_own, !Look.square, () -> set(edit().putBoolean("square", false)));
+        choice(R.string.widgets_square, Look.square, () -> set(edit().putBoolean("square", true)));
+        if (Look.square) {
+            TextView size = words(getString(R.string.widgets_corner, Look.corner), 15, false);
+            SeekBar bar = new SeekBar(this);
+            bar.setMax(Look.MAX_CORNER);
+            bar.setProgress(Look.corner);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.accent));
+            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.accent));
+            bar.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+            bar.setContentDescription(getString(R.string.widgets_corner, Look.corner));
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar b, int v, boolean user) { size.setText(getString(R.string.widgets_corner, v)); }
+                @Override public void onStartTrackingTouch(SeekBar b) { }
+                @Override public void onStopTrackingTouch(SeekBar b) { set(edit().putInt("corner", b.getProgress())); }
+            });
+            page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
 
         head(R.string.photo);
         choice(R.string.choose_photo, false, () -> startActivityForResult(
@@ -160,6 +185,17 @@ public final class Settings extends Activity {
         } catch (IOException | RuntimeException e) {
             Toast.makeText(this, R.string.cannot_read, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void appSettings() {
+        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+    }
+
+    /** Refused for good, Android asks no more: the choice is in its settings. */
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request != SHOTS) return;
+        if (Photos.allowed(this)) build();
+        else if (permissions.length > 0 && !shouldShowRequestPermissionRationale(permissions[0])) appSettings();
     }
 
     /** Our own copy, no larger than the screen needs. */

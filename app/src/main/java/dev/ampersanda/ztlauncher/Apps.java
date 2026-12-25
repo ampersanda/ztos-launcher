@@ -41,8 +41,8 @@ final class Apps {
     }
 
     private static final Map<String, Bitmap> GLYPHS = new ConcurrentHashMap<>();
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
-    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private Apps() {}
 
