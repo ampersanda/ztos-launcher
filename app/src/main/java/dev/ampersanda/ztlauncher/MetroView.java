@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 abstract class MetroView extends FrameLayout {
     static final int PRESS_DELAY_MS = 80;
     protected static final TextPaint PAINT = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private static final RectF AT = new RectF();
     private float downX, downY;
     private final Runnable press = this::press;
 
@@ -74,6 +75,7 @@ abstract class MetroView extends FrameLayout {
         float k = size / Math.max(app.glyph.getWidth(), app.glyph.getHeight());
         float w = app.glyph.getWidth() * k / 2, h = app.glyph.getHeight() * k / 2;
         PAINT.setColor(0xffffffff);
-        c.drawBitmap(app.glyph, null, new RectF(cx - w, cy - h, cx + w, cy + h), PAINT);
+        AT.set(cx - w, cy - h, cx + w, cy + h);
+        c.drawBitmap(app.glyph, null, AT, PAINT);
     }
 }

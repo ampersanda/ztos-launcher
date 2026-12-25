@@ -2,6 +2,7 @@
 package dev.ampersanda.ztlauncher;
 
 import android.Manifest;
+import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +11,7 @@ import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Size;
 import java.io.IOException;
@@ -80,9 +82,12 @@ final class Photos {
     private static long[] newest(Context c) {
         long[] ids = new long[MOST];
         int n = 0;
-        // ponytail: every row is asked for and the first nine read; a LIMIT if a huge library is slow
+        Bundle how = new Bundle();
+        how.putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, new String[] {MediaStore.Images.Media.DATE_ADDED});
+        how.putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING);
+        how.putInt(ContentResolver.QUERY_ARG_LIMIT, MOST); // Android 10 does not heed it, and reads on as far as the ninth row
         try (Cursor rows = c.getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                new String[] {MediaStore.Images.Media._ID}, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                new String[] {MediaStore.Images.Media._ID}, how, null)) {
             while (rows != null && n < MOST && rows.moveToNext()) ids[n++] = rows.getLong(0);
         }
         return Arrays.copyOf(ids, n);

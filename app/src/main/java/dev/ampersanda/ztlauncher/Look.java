@@ -33,6 +33,8 @@ final class Look {
     /** How round the corners of such a widget's tile are, in points. 0 is square. */
     static int corner;
     static BitmapShader photo;
+    private static Bitmap picture;
+    private static long pictureOf = -1;
     static int stamp;
 
     private Look() {}
@@ -61,7 +63,14 @@ final class Look {
         corner = Math.max(0, Math.min(MAX_CORNER, s.getInt("corner", 0)));
         stamp = s.getInt("stamp", 0);
         photo = null;
-        Bitmap b = photoFile(c).exists() ? BitmapFactory.decodeFile(photoFile(c).getPath()) : null;
+        // decoded again only when it is another file: every choice in the settings reads all of this
+        File file = photoFile(c);
+        long now = file.lastModified() + file.length();
+        if (now != pictureOf) {
+            pictureOf = now;
+            picture = now == 0 ? null : BitmapFactory.decodeFile(file.getPath());
+        }
+        Bitmap b = picture;
         if (b != null) {
             photo = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             float k = Math.max(m.widthPixels / (float) b.getWidth(), m.heightPixels / (float) b.getHeight());

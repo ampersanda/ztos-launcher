@@ -48,6 +48,12 @@ final class Grid {
         return new float[] {k, (w - bw * k) / 2, (h - bh * k) / 2 + room * (0.5f - drift)};
     }
 
+    /** A list pulled `over` past its end, the finger going on by `by`: it follows at a third, and back at the end it stays there. */
+    static float pull(float over, float by) {
+        float next = over + by * 0.35f;
+        return over != 0 && next > 0 != over > 0 ? 0 : next;
+    }
+
     private static boolean free(boolean[][] taken, int r, int c, int w, int h) {
         for (int y = r; y < r + h; y++) for (int x = c; x < c + w; x++) if (taken[y][x]) return false;
         return true;

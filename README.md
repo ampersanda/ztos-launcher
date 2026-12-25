@@ -14,6 +14,8 @@ Experimental. Tested on an Android 16 emulator and opened on a Pixel 6.
 - Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
 - Tiles show how many notifications an app has and turn over to show the newest one
 - The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
+- The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger
+- Hold an app in the list for ztMETRO's menu; Start and the list give way when pulled past their ends
 - Widgets as medium, wide or large tiles, with square corners or a corner size of your choice in the settings
 - White icons for almost every app, made from the app's own icon when there is no white one
 - Tiles swing away when an app opens and swing back afterwards
@@ -24,12 +26,14 @@ Notifications on tiles need your permission in "Launcher settings". The launcher
 
 Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.
 
+The keyboard is turned on in Android's settings, which "Launcher settings" opens for you. What you type goes to the app you type in and nowhere else.
+
 App shortcuts appear once the launcher is your home app, because Android only gives them to the home app.
 
 ## What is missing
 
 - The ztOS lock screen and action centre, because Android keeps those for the system
-- The ztOS keyboard, which would be a separate app
+- On the keyboard: the cursor trackpad, key sounds and the key height setting
 - Shortcuts that apps ask to place on the home screen, such as websites from Chrome
 
 ## Build

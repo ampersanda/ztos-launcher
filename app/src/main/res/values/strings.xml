@@ -30,6 +30,9 @@
     <string name="live">notifications on tiles</string>
     <string name="live_on">on, change in Android settings</string>
     <string name="live_off">turn on in Android settings</string>
+    <string name="keyboard_name">ztOS Keyboard</string>
+    <string name="keyboard">keyboard</string>
+    <string name="keyboard_pick">turned on, choose keyboard</string>
     <string name="shots">newest photos on the gallery tile</string>
     <string name="shots_off">turn on</string>
     <plurals name="notes">

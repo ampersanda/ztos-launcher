@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -70,6 +72,13 @@ public final class Settings extends Activity {
         head(R.string.shots);
         if (Photos.allowed(this)) choice(R.string.live_on, false, this::appSettings);
         else choice(R.string.shots_off, false, () -> requestPermissions(Photos.permissions(), SHOTS));
+
+        head(R.string.keyboard);
+        InputMethodManager methods = getSystemService(InputMethodManager.class);
+        boolean typing = false;
+        for (InputMethodInfo m : methods.getEnabledInputMethodList()) typing |= m.getPackageName().equals(getPackageName());
+        if (typing) choice(R.string.keyboard_pick, false, methods::showInputMethodPicker);
+        else choice(R.string.live_off, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));
 
         head(R.string.background);
         boolean dark = Look.back == 0xff000000;

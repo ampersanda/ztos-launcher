@@ -26,7 +26,6 @@ import android.view.animation.OvershootInterpolator;
 @SuppressLint("ViewConstructor")
 final class TileView extends MetroView {
     private static final Paint WINDOW = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private static final Matrix AT = new Matrix(), FIT = new Matrix();
     final Apps.App app;
     AppWidgetHostView widget;
     int size;
@@ -239,13 +238,11 @@ final class TileView extends MetroView {
             pictures(c);
         } else if (Look.photo != null) {
             // a window onto the photo, darkened a little for the label
-            Look.photo.getLocalMatrix(FIT);
-            AT.set(FIT);
-            AT.postTranslate(-screenX, -screenY);
-            Look.photo.setLocalMatrix(AT);
             WINDOW.setShader(Look.photo);
-            c.drawRect(0, 0, w, h, WINDOW);
-            Look.photo.setLocalMatrix(FIT);
+            c.save();
+            c.translate(-screenX, -screenY);
+            c.drawRect(screenX, screenY, screenX + w, screenY + h, WINDOW);
+            c.restore();
             PAINT.setColor(back ? 0x73000000 : 0x26000000);
             c.drawRect(0, 0, w, h, PAINT);
         } else {

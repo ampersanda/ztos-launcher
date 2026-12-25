@@ -35,6 +35,9 @@ public class GridCheck {
                 check(f[1] <= 0.01f && f[2] <= 0.01f && f[1] + bw * f[0] >= w - 0.01f && f[2] + bh * f[0] >= h - 0.01f, "photo leaves a gap");
             }
         }
+        // a pulled list follows at a third and does not go through its end to the other side
+        check(Math.abs(Grid.pull(0, 100) - 35) < 0.01f && Math.abs(Grid.pull(0, -100) + 35) < 0.01f, "pull");
+        check(Grid.pull(35, -200) == 0 && Grid.pull(-35, 200) == 0 && Grid.pull(35, -50) > 0, "pull back");
         System.out.println("grid ok");
     }
 

@@ -11,6 +11,7 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -47,7 +48,11 @@ final class AppList extends FrameLayout {
         super(c);
         this.host = host;
         float p = Look.p;
-        list = new ListView(c);
+        list = new ListView(c) {
+            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> { });
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onInterceptTouchEvent(e); }
+            @Override public boolean onTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onTouchEvent(e); }
+        };
         list.setDivider(null);
         list.setSelector(new ColorDrawable(0));
         list.setVerticalScrollBarEnabled(false);

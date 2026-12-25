@@ -18,10 +18,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.MediaStore;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ListView;
-import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.Toast;
 import java.util.ArrayList;
@@ -43,7 +43,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     private LauncherApps launcher;
     private Widgets widgets;
     private ValueAnimator turn;
-    private PopupMenu menu;
+    private RowMenu menu;
     private int stamp = -1;
     /** The tiles have swung away and nothing is to be seen until we are back. */
     private boolean away;
@@ -88,7 +88,11 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | bars);
         getWindow().setNavigationBarContrastEnforced(false);
         grid = new StartGrid(this, this);
-        scroll = new ScrollView(this);
+        scroll = new ScrollView(this) {
+            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> grid.scrolled());
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onInterceptTouchEvent(e); }
+            @Override public boolean onTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onTouchEvent(e); }
+        };
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         scroll.addView(grid);
@@ -97,11 +101,13 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         pager = new Pager(this);
         pager.addView(scroll);
         pager.addView(list);
-        pager.locked = () -> grid.editing() || list.searching() || letters != null && letters.getParent() != null || turning();
+        pager.locked = () -> grid.editing() || list.searching() || letters != null && letters.getParent() != null || menuOpen() || turning();
         root.addView(pager);
         setContentView(root);
         load();
     }
+
+    private boolean menuOpen() { return menu != null && menu.open(); }
 
     private boolean turning() { return away || turn != null && turn.isRunning(); }
 
@@ -293,7 +299,8 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (letters != null && letters.getParent() != null) letters.close();
+        if (menuOpen()) menu.close();
+        else if (letters != null && letters.getParent() != null) letters.close();
         else if (list.searching()) list.searchEnd();
         else if (grid.editing()) grid.endEdit();
         else if (pager.page > 0) pager.go(0, true);
@@ -318,7 +325,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     /** Whatever is open over Start or the list. */
     private void dropAll() {
-        if (menu != null) menu.dismiss();
+        if (menu != null) menu.close();
         grid.endEdit();
         list.searchEnd();
         dropLetters();
@@ -353,47 +360,42 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         }
     }
 
+    /** In small letters, as ztMETRO writes its menus. */
+    private String low(int words) { return getString(words).toLowerCase(java.util.Locale.getDefault()); }
+
     @Override public void menu(Apps.App app, View row) {
-        // a small anchor by the name: the row itself is as wide as the screen
-        PopupMenu m = menu = new PopupMenu(this, row, android.view.Gravity.END);
+        if (menuOpen()) return;
+        RowMenu m = menu = new RowMenu(this, row);
         for (ShortcutInfo s : shortcuts(app)) {
-            m.getMenu().add(s.getShortLabel()).setOnMenuItemClickListener(i -> {
+            m.add(s.getShortLabel(), () -> {
                 try {
                     launcher.startShortcut(s, null, null);
                 } catch (RuntimeException e) {
                     Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
                 }
-                return true;
             });
         }
         TileView pinned = null;
         for (TileView t : grid.tiles) if (t.app.key.equals(app.key)) pinned = t;
         TileView on = pinned;
-        m.getMenu().add(on == null ? R.string.pin : R.string.unpin).setOnMenuItemClickListener(i -> {
+        m.add(low(on == null ? R.string.pin : R.string.unpin), () -> {
             if (on != null) grid.remove(on);
             else pin(new TileView(this, app, Grid.MEDIUM));
-            return true;
         });
         List<AppWidgetProviderInfo> found = widgets.of(app);
-        if (!found.isEmpty()) m.getMenu().add(R.string.add_widget).setOnMenuItemClickListener(i -> {
+        if (!found.isEmpty()) m.add(low(R.string.add_widget), () -> {
             if (found.size() == 1) {
                 widgets.add(found.get(0));
-                return true;
+                return;
             }
             String[] names = new String[found.size()];
             for (int k = 0; k < names.length; k++) names[k] = found.get(k).loadLabel(getPackageManager());
             new AlertDialog.Builder(this).setTitle(R.string.add_widget).setItems(names, (d, k) -> widgets.add(found.get(k))).show();
-            return true;
         });
-        m.getMenu().add(R.string.app_info).setOnMenuItemClickListener(i -> {
-            launcher.startAppDetailsActivity(app.component, app.user, null, null);
-            return true;
-        });
-        if (!app.system) m.getMenu().add(R.string.uninstall).setOnMenuItemClickListener(i -> {
+        m.add(low(R.string.app_info), () -> launcher.startAppDetailsActivity(app.component, app.user, null, null));
+        if (!app.system) m.add(low(R.string.uninstall), () ->
             startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.getPackageName(), null))
-                .putExtra(Intent.EXTRA_USER, app.user));
-            return true;
-        });
-        m.show();
+                .putExtra(Intent.EXTRA_USER, app.user)));
+        root.addView(m);
     }
 }
