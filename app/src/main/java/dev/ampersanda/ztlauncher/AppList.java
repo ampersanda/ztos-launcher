@@ -6,16 +6,20 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.SoundEffectConstants;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -37,11 +41,24 @@ final class AppList extends FrameLayout {
     static final int ICON = 45, ROW = 55, LEFT = 80, TOP = 17;
     final ListView list;
     final RoundButton search;
+    /** The letter whose rows are passing, kept at the top as list_pinned() in ztMETRO. */
+    final View pin;
+    /** Rows above this (in the list) do not show nor take a tap: they are behind the pinned letter. 0: no letter is pinned. */
+    private int pinBottom;
+    /** The clear band behind the pinned letter, from the top of the list to under it: no row shows through. */
+    private final View band;
+    private boolean thrown;
+    /** How fast the list is going, in pixels a millisecond, and where it was when that was last worked out. */
+    private float speed;
+    private int scrollWas;
+    private long scrollAt;
     private final EditText box;
     private final Host host;
     private List<Apps.App> apps = new ArrayList<>();
     /** An App, or a Character for a letter. */
     private final List<Object> rows = new ArrayList<>();
+    /** Which rows are letters. */
+    private int[] letters = {};
     private boolean searching;
 
     AppList(Context c, Host host) {
@@ -49,9 +66,33 @@ final class AppList extends FrameLayout {
         this.host = host;
         float p = Look.p;
         list = new ListView(c) {
-            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> { });
-            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onInterceptTouchEvent(e); }
-            @Override public boolean onTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onTouchEvent(e); }
+            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> pin());
+            private final int slop = ViewConfiguration.get(c).getScaledTouchSlop();
+            private float downX, downY;
+            /** A finger went down on the pinned letter's band while the list was still. */
+            private boolean band;
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                // kept from the rows behind the pinned letter; the list itself still scrolls
+                boolean behind = e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() < pinBottom;
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    // a finger on a list that is coasting stops it and is not a tap; only a glide that can be seen
+                    // counts, 400 points a second, as in ztMETRO
+                    band = behind && !(thrown && speed > 0.4f * Look.p);
+                    downX = e.getX();
+                    downY = e.getY();
+                }
+                return rubber.touch(e) || super.onInterceptTouchEvent(e) || behind;
+            }
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                // the letter's square and 6 points either side of it, as header_at() in ztMETRO
+                float x = e.getX(), y = e.getY(), q = Look.p;
+                if (band && e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(x - downX, y - downY) < slop
+                        && x >= (LEFT - 6) * q && x < (LEFT + ICON + 6) * q && y >= pinBottom - ROW * q && y < pinBottom) {
+                    playSoundEffect(SoundEffectConstants.CLICK);
+                    host.letters();
+                }
+                return rubber.touch(e) || super.onTouchEvent(e);
+            }
         };
         list.setDivider(null);
         list.setSelector(new ColorDrawable(0));
@@ -61,6 +102,18 @@ final class AppList extends FrameLayout {
         list.setItemsCanFocus(true);
         list.setAdapter(adapter);
         addView(list);
+        // over the list, but the list takes their touches: a finger on the letter scrolls the list, and it does not lean
+        band = new View(c);
+        band.setVisibility(GONE);
+        addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round((TOP + ROW) * p)));
+        pin = new RowView(c);
+        pin.setVisibility(GONE);
+        pin.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(pin, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(ROW * p)));
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(AbsListView v, int state) { thrown = state == SCROLL_STATE_FLING; }
+            @Override public void onScroll(AbsListView v, int first, int shown, int total) { pin(); }
+        });
         search = new RoundButton(c, RoundButton.SEARCH, R.string.search);
         search.setOnClickListener(v -> searchBegin());
         int round = Math.round(48 * p);
@@ -101,6 +154,7 @@ final class AppList extends FrameLayout {
         box.setTextColor(0xff000000);
         box.setHintTextColor(0xff666666);
         box.setBackgroundColor(Look.back == 0xff000000 ? 0xffffffff : 0xffe0e0e0);
+        band.setBackgroundColor(Look.back);
         search.invalidate();
         adapter.notifyDataSetChanged();
     }
@@ -126,7 +180,34 @@ final class AppList extends FrameLayout {
             if (a.letter != letter) rows.add(letter = a.letter);
             rows.add(a);
         }
+        letters = java.util.stream.IntStream.range(0, rows.size()).filter(i -> rows.get(i) instanceof Character).toArray();
         adapter.notifyDataSetChanged();
+        // what is found is shown from its top, and so is the whole list afterwards: list_relayout() in ztMETRO
+        // (set again, the adapter starts from the top; setSelection(0) loses to the list keeping its place among new rows)
+        if (searching) list.setAdapter(adapter);
+    }
+
+    /**
+     * Which letter is pinned and where: the next one pushes it up and off. None at the very top or searching.
+     * Pulled past the bottom the rows move and the letter stays.
+     */
+    private void pin() {
+        int top = Math.round(TOP * Look.p), row = Math.round(ROW * Look.p), ty = Math.round(list.getTranslationY());
+        int scroll = list.getChildCount() == 0 ? 0 : list.getFirstVisiblePosition() * row + list.getPaddingTop() - list.getChildAt(0).getTop();
+        long now = SystemClock.uptimeMillis();
+        if (now > scrollAt) {
+            speed = Math.abs(scroll - scrollWas) / (float) (now - scrollAt);
+            scrollWas = scroll;
+            scrollAt = now;
+        }
+        int[] at = searching || list.getChildCount() == 0 ? null : Grid.pin(letters, scroll - ty, top, row);
+        pinBottom = at == null ? 0 : at[1] + row - ty;
+        pin.setVisibility(at == null ? GONE : VISIBLE);
+        band.setVisibility(pin.getVisibility());
+        if (at == null) return;
+        if (((RowView) pin).what != rows.get(at[0])) ((RowView) pin).set(rows.get(at[0]));
+        pin.setTranslationY(at[1]);
+        band.setTranslationY(at[1] - top);
     }
 
     boolean has(char letter) { return rows.contains(letter); }
@@ -154,6 +235,7 @@ final class AppList extends FrameLayout {
         search.setVisibility(VISIBLE);
         look();
         fill();
+        list.setAdapter(adapter);
     }
 
     private final BaseAdapter adapter = new BaseAdapter() {
@@ -182,6 +264,13 @@ final class AppList extends FrameLayout {
                 host.menu((Apps.App) what, this);
                 return true;
             });
+        }
+
+        // the pinned letter is only shown: what is under it has the touch. Its band fades in and out with it
+        @Override public boolean onTouchEvent(MotionEvent e) { return this != pin && super.onTouchEvent(e); }
+        @Override public void setAlpha(float a) {
+            super.setAlpha(a);
+            if (this == pin) band.setAlpha(a);
         }
 
         void set(Object o) {

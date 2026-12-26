@@ -230,6 +230,10 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
                 parts.add(new Turn.Part(v, at[0], at[1] + v.getTop(), true, true, false));
             }
             if (!list.searching()) parts.add(new Turn.Part(list.search, at[0] + list.search.getLeft(), at[1] + list.search.getTop(), true, true, false));
+            if (list.pin.getVisibility() == View.VISIBLE) {
+                list.pin.getLocationInWindow(at);
+                parts.add(new Turn.Part(list.pin, at[0], at[1], true, true, false));
+            }
         }
         return parts;
     }
@@ -242,6 +246,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         Turn.rest(grid.arrow);
         for (int i = 0; i < list.list.getChildCount(); i++) Turn.rest(list.list.getChildAt(i));
         Turn.rest(list.search);
+        Turn.rest(list.pin);
         if (!loaded || root.getWidth() == 0) return;
         turn = Turn.run(parts(), null, true, root.getWidth(), root.getHeight(), () -> { });
     }

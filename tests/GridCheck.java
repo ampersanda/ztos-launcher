@@ -27,6 +27,14 @@ public class GridCheck {
                 seen[r[i] + y][c[i] + x] = true;
             }
         }
+        // the app list's pinned letter: rows 0, 3 and 5 are letters, 55 high, the first 17 down
+        int[] letters = {0, 3, 5};
+        check(Grid.pin(letters, 0, 17, 55) == null && Grid.pin(letters, -30, 17, 55) == null, "no letter pinned at the top");
+        check(Arrays.equals(Grid.pin(letters, 1, 17, 55), new int[] {0, 17}), "first letter pinned");
+        check(Arrays.equals(Grid.pin(letters, 110, 17, 55), new int[] {0, 17}), "pinned until the next letter touches it");
+        check(Arrays.equals(Grid.pin(letters, 140, 17, 55), new int[] {0, -13}), "pushed up by the next letter");
+        check(Arrays.equals(Grid.pin(letters, 165, 17, 55), new int[] {3, 17}), "next letter takes its place");
+        check(Arrays.equals(Grid.pin(letters, 9000, 17, 55), new int[] {5, 17}), "last letter stays when pulled past the end");
         // a photo covers its tile from the start of its drift to the end, whatever its shape
         for (int run = 0; run < 5000; run++) {
             int bw = 1 + random.nextInt(4000), bh = 1 + random.nextInt(4000), w = 1 + random.nextInt(1200), h = 1 + random.nextInt(1200);

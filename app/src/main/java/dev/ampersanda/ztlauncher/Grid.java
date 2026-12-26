@@ -54,6 +54,24 @@ final class Grid {
         return over != 0 && next > 0 != over > 0 ? 0 : next;
     }
 
+    /**
+     * The letter kept at the top of the app list while its rows pass, as list_pinned() in ztMETRO: which row it is
+     * and how far down the list's view its top is. The next letter pushes it up. Null at the very top of the list.
+     * letters: the rows that are letters, in order. Every row is `row` high and the first is `top` down.
+     */
+    static int[] pin(int[] letters, int scroll, int top, int row) {
+        if (scroll <= 0) return null;
+        int head = -1, y = scroll + top;
+        for (int at : letters) {
+            if (top + at * row > scroll + top) {
+                y = Math.min(y, top + (at - 1) * row);
+                break;
+            }
+            head = at;
+        }
+        return head < 0 ? null : new int[] {head, y - scroll};
+    }
+
     private static boolean free(boolean[][] taken, int r, int c, int w, int h) {
         for (int y = r; y < r + h; y++) for (int x = c; x < c + w; x++) if (taken[y][x]) return false;
         return true;

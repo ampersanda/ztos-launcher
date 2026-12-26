@@ -2,7 +2,10 @@
 
 An Android home screen in the style of ztMETRO, the shell of [ztOS](https://github.com/Noxyntious/ztOS). Works on Android 10 and later.
 
-Experimental. Tested on an Android 16 emulator and opened on a Pixel 6.
+> [!WARNING]
+> **This launcher is experimental.** Parts of it may not work on your phone. You use it at your own risk.
+
+Tested on an Android 16 emulator and on a Pixel 6.
 
 ![Start](docs/start.png)
 

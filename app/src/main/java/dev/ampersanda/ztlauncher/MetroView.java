@@ -55,6 +55,7 @@ abstract class MetroView extends FrameLayout {
 
     void release() {
         removeCallbacks(press);
+        animate().cancel(); // a lean that had only just begun would go on after this and stay
         if (getRotationX() != 0 || getRotationY() != 0 || getScaleX() != 1) {
             animate().rotationX(0).rotationY(0).scaleX(1).scaleY(1).setDuration(200);
         }
