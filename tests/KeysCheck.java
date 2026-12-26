@@ -21,8 +21,14 @@ public class KeysCheck {
             Keys.Key shift = keys.get(19), back = keys.get(27), z = keys.get(20), x = keys.get(21), m = keys.get(26);
             check(shift.act == Keys.SHIFT && shift.x == gap && back.act == Keys.BACK && Math.abs(back.x + back.w - (width - gap)) < 0.01f, "shift and backspace");
             check(same(keys.get(29), z) && same(keys.get(30), x) && same(keys.get(32), m), "bottom row under the letters");
+            // the dot in the gap where shift, z, the page key and the faces key meet
+            float dx = Keys.dotX(width, gap), dy = Keys.dotY(high, gap);
+            check(Math.abs(dx - (shift.x + shift.w + gap / 2)) < 0.01f && Math.abs(dx - (keys.get(29).x - gap / 2)) < 0.01f, "the dot is not between the keys");
+            check(Math.abs(dy - (shift.y + shift.h + gap / 2)) < 0.01f, "the dot is not between the rows");
             check(keys.get(33).act == Keys.ENTER && Keys.at(keys, width, 4 * high) == keys.get(33) && Keys.at(keys, -5, -5) == keys.get(0), "corners");
         }
+        check(Keys.steps(25, 10, 32) == 2 && Keys.steps(-25, 10, 32) == -2 && Keys.steps(9, 10, 32) == 0 && Keys.steps(999, 10, 32) == 32, "cursor steps");
+        check(Keys.high(10) == 42 && Keys.high(56) == 56 && Keys.high(100) == 72, "key height");
         System.out.println("keys ok");
     }
 

@@ -79,6 +79,7 @@ public final class Settings extends Activity {
         for (InputMethodInfo m : methods.getEnabledInputMethodList()) typing |= m.getPackageName().equals(getPackageName());
         if (typing) choice(R.string.keyboard_pick, false, methods::showInputMethodPicker);
         else choice(R.string.live_off, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        bar(R.string.keyboard_high, "keys", Keys.LEAST, Keys.MOST, Keys.high(Look.prefs(this).getInt("keys", Keys.HIGH)));
 
         head(R.string.background);
         boolean dark = Look.back == 0xff000000;
@@ -110,20 +111,7 @@ public final class Settings extends Activity {
         choice(R.string.widgets_own, !Look.square, () -> set(edit().putBoolean("square", false)));
         choice(R.string.widgets_square, Look.square, () -> set(edit().putBoolean("square", true)));
         if (Look.square) {
-            TextView size = words(getString(R.string.widgets_corner, Look.corner), 15, false);
-            SeekBar bar = new SeekBar(this);
-            bar.setMax(Look.MAX_CORNER);
-            bar.setProgress(Look.corner);
-            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.accent));
-            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.accent));
-            bar.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-            bar.setContentDescription(getString(R.string.widgets_corner, Look.corner));
-            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar b, int v, boolean user) { size.setText(getString(R.string.widgets_corner, v)); }
-                @Override public void onStartTrackingTouch(SeekBar b) { }
-                @Override public void onStopTrackingTouch(SeekBar b) { set(edit().putInt("corner", b.getProgress())); }
-            });
-            page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            bar(R.string.widgets_corner, "corner", 0, Look.MAX_CORNER, Look.corner);
         }
 
         head(R.string.photo);
@@ -172,6 +160,24 @@ public final class Settings extends Activity {
         t.setAlpha(0.65f);
         t.setAccessibilityHeading(true);
         t.setPadding(0, Math.round(22 * Look.p), 0, Math.round(4 * Look.p));
+    }
+
+    /** A number to choose by sliding, kept under `key` when the finger lets go. */
+    private void bar(int text, String key, int least, int most, int now) {
+        TextView size = words(getString(text, now), 15, false);
+        SeekBar bar = new SeekBar(this);
+        bar.setMin(least);
+        bar.setMax(most);
+        bar.setProgress(now);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.accent));
+        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.accent));
+        bar.setContentDescription(getString(text, now));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { size.setText(getString(text, v)); }
+            @Override public void onStartTrackingTouch(SeekBar b) { }
+            @Override public void onStopTrackingTouch(SeekBar b) { set(edit().putInt(key, b.getProgress())); }
+        });
+        page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * getResources().getDisplayMetrics().density)));
     }
 
     private void choice(int text, boolean on, Runnable then) { choice(getString(text), on, then); }

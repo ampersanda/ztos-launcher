@@ -10,6 +10,8 @@ final class Keys {
     static final int LETTERS = 0, SYMBOLS = 1, EMOJIS = 2;
     /** Between keys, in points: the gap is the border. */
     static final float GAP = 3;
+    /** How high a key is, in points, when nothing else was chosen; and the least and most that can be. */
+    static final int HIGH = 56, LEAST = 42, MOST = 72;
     static final String[] FACES = {
         "😀", "😂", "😍", "😊", "😭", "😎", "🤔", "😅", "👍", "👎", "🙏", "👏",
         "❤️", "🔥", "🎉", "✨", "😡", "😢", "😴", "😘", "😁", "💯", "✅", "👋" };
@@ -111,6 +113,16 @@ final class Keys {
         }
         if (last.act == BACK || last.act == ENTER) last.w = width - gap - last.x;
     }
+
+    static int high(int chosen) { return Math.max(LEAST, Math.min(MOST, chosen)); }
+
+    /** The trackpad's dot: where shift, z, the page key and the faces key meet. As osk_dot_x() and osk_dot_y() in ztMETRO. */
+    static float dotX(float width, float gap) { return 1.5f * (width - gap) / 10 + gap / 2; }
+
+    static float dotY(float high, float gap) { return gap + 3 * high - gap / 2; }
+
+    /** How many steps the cursor goes for a finger moved this far, one for each `per`, at most `most` at once. */
+    static int steps(float moved, float per, int most) { return Math.max(-most, Math.min(most, (int) (moved / per))); }
 
     /** The key at a point, or the nearest one: the gaps between keys are theirs too. */
     static Key at(List<Key> keys, float x, float y) {

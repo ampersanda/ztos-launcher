@@ -12,6 +12,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import java.util.ArrayList;
@@ -22,13 +23,13 @@ import java.util.Locale;
  * The keyboard of ztMETRO, for every app: letters, figures and signs, and 24 faces. What is typed goes to the
  * app that asked for it and nowhere else: nothing is kept, and the launcher has no internet permission.
  */
-// ponytail: no trackpad dot, key sounds, likely-letter touch targets or key height setting yet; ztMETRO has them
+// ponytail: no key sounds or likely-letter touch targets yet; ztMETRO has them
 public final class Keyboard extends InputMethodService {
-    /** ztMETRO's default key height, and its most when the phone lies on its side. */
-    private static final int HIGH = 56, HIGH_WIDE = 38, REPEAT_AFTER_MS = 450, REPEAT_MS = 60;
+    /** The most a key is high when the phone lies on its side. */
+    private static final int HIGH_WIDE = 38, REPEAT_AFTER_MS = 450, REPEAT_MS = 60;
     private Board board;
-    private int page, stamp = -1;
-    private boolean shift;
+    private int page, stamp = -1, tall = Keys.HIGH;
+    private boolean shift, secret;
 
     @Override public View onCreateInputView() {
         look();
@@ -41,6 +42,9 @@ public final class Keyboard extends InputMethodService {
         int now = Look.prefs(this).getInt("stamp", 0);
         if (Look.regular == null || now != stamp) Look.read(this);
         stamp = now;
+        int was = tall;
+        tall = Keys.high(Look.prefs(this).getInt("keys", Keys.HIGH));
+        if (board != null && was != tall) board.requestLayout();
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
@@ -48,6 +52,10 @@ public final class Keyboard extends InputMethodService {
         look();
         int kind = info.inputType & InputType.TYPE_MASK_CLASS;
         page = kind == InputType.TYPE_CLASS_NUMBER || kind == InputType.TYPE_CLASS_PHONE || kind == InputType.TYPE_CLASS_DATETIME ? Keys.SYMBOLS : Keys.LETTERS;
+        int sort = info.inputType & InputType.TYPE_MASK_VARIATION;
+        // a password is not shown again large over the finger
+        secret = kind == InputType.TYPE_CLASS_TEXT && (sort == InputType.TYPE_TEXT_VARIATION_PASSWORD || sort == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+            || kind == InputType.TYPE_CLASS_NUMBER && sort == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
         shift = capital();
         board.lay();
     }
@@ -72,6 +80,14 @@ public final class Keyboard extends InputMethodService {
         InputConnection to = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         return page == Keys.LETTERS && to != null && info != null && info.inputType != InputType.TYPE_NULL && to.getCursorCapsMode(info.inputType) != 0;
+    }
+
+    /** The cursor goes as the finger does. Up and down only where there are lines to go to: elsewhere they would leave the field. */
+    private void cursor(int dx, int dy) {
+        EditorInfo info = getCurrentInputEditorInfo();
+        boolean lines = info == null || info.inputType == InputType.TYPE_NULL || (info.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+        for (int i = 0; i < Math.abs(dx); i++) sendDownUpKeyEvents(dx < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
+        for (int i = 0; lines && i < Math.abs(dy); i++) sendDownUpKeyEvents(dy < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
     }
 
     private void type(Keys.Key k) {
@@ -120,6 +136,11 @@ public final class Keyboard extends InputMethodService {
         int over;
         private float high;
         private final Runnable repeat = this::repeat;
+        /** The finger on the dot, or -1; and whether it moves the cursor yet. */
+        private int dot = -1;
+        private boolean pad;
+        private float lastX, lastY, downX, downY;
+        private final Runnable hold = this::pad;
 
         /** The system's bar under the keys: the keyboard's colour goes on under it. */
         private int under;
@@ -140,7 +161,7 @@ public final class Keyboard extends InputMethodService {
             float p = Look.p;
             int width = MeasureSpec.getSize(w);
             boolean wide = width > getResources().getDisplayMetrics().heightPixels;
-            high = (wide ? HIGH_WIDE : HIGH) * p;
+            high = (wide ? Math.min(tall, HIGH_WIDE) : tall) * p;
             over = Math.round(high + 10 * p);
             setMeasuredDimension(width, over + Math.round(Keys.GAP * p + 4 * high) + under);
         }
@@ -149,7 +170,10 @@ public final class Keyboard extends InputMethodService {
 
         void lay() {
             pressed = null;
+            dot = -1;
+            pad = false;
             removeCallbacks(repeat);
+            removeCallbacks(hold);
             if (getWidth() > 0) keys = Keys.layout(page, getWidth(), high, Keys.GAP * Look.p);
             invalidate();
         }
@@ -158,7 +182,17 @@ public final class Keyboard extends InputMethodService {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             int action = e.getActionMasked(), i = e.getActionIndex();
+            if (dot >= 0) return dot(e, action, i);
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                float gap = Keys.GAP * Look.p, x = e.getX(i), y = e.getY(i) - over;
+                if (Math.hypot(x - Keys.dotX(getWidth(), gap), y - Keys.dotY(high, gap)) <= 14 * Look.p) {
+                    press(null); // a key held down is not typed when the dot is taken
+                    dot = e.getPointerId(i);
+                    lastX = downX = x;
+                    lastY = downY = y;
+                    postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                }
                 if (pressed != null && !repeated) type(pressed); // the next finger is down before the last is up: both are typed
                 finger = e.getPointerId(i);
                 press(Keys.at(keys, e.getX(i), e.getY(i) - over));
@@ -176,6 +210,35 @@ public final class Keyboard extends InputMethodService {
                 if (k != null && !typed) type(k);
             }
             return true;
+        }
+
+        /** The dot between shift and z: held or dragged, the keys become a trackpad for the cursor, as in ztMETRO. */
+        private boolean dot(MotionEvent e, int action, int i) {
+            float p = Look.p;
+            int at = e.findPointerIndex(dot);
+            if (action == MotionEvent.ACTION_CANCEL || at < 0 || (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) && i == at) {
+                dot = -1;
+                pad = false;
+                removeCallbacks(hold);
+                invalidate();
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                float x = e.getX(at), y = e.getY(at) - over;
+                if (!pad && Math.hypot(x - downX, y - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) pad();
+                if (!pad) return true;
+                int dx = Keys.steps(x - lastX, 10 * p, 32), dy = Keys.steps(y - lastY, 18 * p, 16);
+                cursor(dx, dy);
+                lastX += dx * 10 * p;
+                lastY += dy * 18 * p;
+            }
+            return true;
+        }
+
+        private void pad() {
+            if (dot < 0 || pad) return;
+            pad = true;
+            removeCallbacks(hold);
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            invalidate();
         }
 
         private void press(Keys.Key k) {
@@ -198,6 +261,7 @@ public final class Keyboard extends InputMethodService {
 
         @Override protected void onDetachedFromWindow() {
             removeCallbacks(repeat);
+            removeCallbacks(hold);
             super.onDetachedFromWindow();
         }
 
@@ -219,7 +283,20 @@ public final class Keyboard extends InputMethodService {
                 if (k.label == null) icon(c, k, k.x + k.w / 2, k.y + k.h / 2, 9 * p);
                 else words(c, shown(k), k.act == Keys.CHAR && !k.single ? 24 : k.single ? 20 : 13, k.x + k.w / 2, k.y + k.h / 2);
             }
-            if (pressed == null || !pressed.single) return;
+            paint.setStyle(Paint.Style.FILL);
+            if (pad) {
+                paint.setColor(light ? 0xffebebeb : 0xff141414);
+                c.drawRect(0, 0, getWidth(), getHeight() - over, paint);
+                paint.setColor(light ? 0xff666666 : 0xff8c8c8c);
+                words(c, getContext().getString(R.string.keyboard_cursor), 16, getWidth() / 2f, (Keys.GAP * p + 4 * high) / 2);
+            }
+            // the dot stays small; what takes the finger around it is larger
+            float dotX = Keys.dotX(getWidth(), Keys.GAP * p), dotY = Keys.dotY(high, Keys.GAP * p);
+            paint.setColor(Look.back);
+            c.drawCircle(dotX, dotY, 10 * p, paint);
+            paint.setColor(Look.accent);
+            c.drawCircle(dotX, dotY, 3.5f * p, paint);
+            if (pressed == null || !pressed.single || secret) return;
             // the key under the finger again, larger, above it
             float w = pressed.w + 16 * p, h = high + 10 * p, x = Math.max(0, Math.min(getWidth() - w, pressed.x + pressed.w / 2 - w / 2)), y = pressed.y - h;
             paint.setColor(Look.accent);
