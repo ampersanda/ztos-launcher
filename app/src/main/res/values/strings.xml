@@ -53,6 +53,8 @@
     <string name="keyboard">keyboard</string>
     <string name="keyboard_pick">turned on, choose keyboard</string>
     <string name="keyboard_high">key height: %d</string>
+    <string name="keyboard_sounds">key sounds</string>
+    <string name="keyboard_quiet">no key sounds</string>
     <string name="keyboard_cursor">move cursor</string>
     <string name="shots">newest photos on the gallery tile</string>
     <string name="shots_off">turn on</string>

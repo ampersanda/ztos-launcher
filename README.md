@@ -17,7 +17,7 @@ Tested on an Android 16 emulator and on a Pixel 6.
 - Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
 - Tiles show how many notifications an app has and turn over to show the newest one
 - The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
-- The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice
+- The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice, key sounds that you can turn off
 - Hold an app in the list for ztMETRO's menu; Start and the list give way when pulled past their ends
 - Search with the number keys: 225 finds Calculator
 - A button under search shows only the apps that have widgets, to add one

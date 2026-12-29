@@ -3,13 +3,16 @@ package dev.ampersanda.ztlauncher;
 
 import android.app.Activity;
 import android.app.role.RoleManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,19 +25,32 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** The launcher's own settings. An app like any other: in the list, and it can be pinned. */
 @SuppressWarnings("deprecation")
 public final class Settings extends Activity {
     private static final int PHOTO = 1, ROLE = 2, SHOTS = 3;
+    /** One photo after the other, and not among the apps: Start would be empty until it is done. */
+    private static final ExecutorService READ = Executors.newSingleThreadExecutor();
     private LinearLayout page;
     private int scrolled;
+    /** The settings as they are open now: turned while a photo is read, they are not the ones that asked for it. */
+    private static Settings open;
+
+    @Override protected void onDestroy() {
+        if (open == this) open = null;
+        super.onDestroy();
+    }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        open = this;
         Look.read(this);
         build();
     }
@@ -88,6 +104,9 @@ public final class Settings extends Activity {
         for (InputMethodInfo m : methods.getEnabledInputMethodList()) typing |= m.getPackageName().equals(getPackageName());
         if (typing) choice(R.string.keyboard_pick, false, methods::showInputMethodPicker);
         else choice(R.string.live_off, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        boolean sounds = Look.prefs(this).getBoolean("sounds", true);
+        choice(R.string.keyboard_sounds, sounds, () -> set(edit().putBoolean("sounds", true)));
+        choice(R.string.keyboard_quiet, !sounds, () -> set(edit().putBoolean("sounds", false)));
         bar(R.string.keyboard_high, "keys", Keys.LEAST, Keys.MOST, Keys.high(Look.prefs(this).getInt("keys", Keys.HIGH)));
 
         head(R.string.background);
@@ -222,12 +241,20 @@ public final class Settings extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         if (request == ROLE) build();
         if (request != PHOTO || result != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            keep(data.getData());
-            set(edit());
-        } catch (IOException | RuntimeException e) {
-            Toast.makeText(this, R.string.cannot_read, Toast.LENGTH_SHORT).show();
-        }
+        Context app = getApplicationContext();
+        Uri uri = data.getData();
+        READ.execute(() -> { // a large photo takes a while
+            try {
+                File made = new File(app.getFilesDir(), "photo.new");
+                Bitmap b = keep(app, uri, made);
+                Apps.MAIN.post(() -> {
+                    Look.photo(app, made, b);
+                    if (open != null) open.build();
+                });
+            } catch (IOException | RuntimeException e) {
+                Apps.MAIN.post(() -> Toast.makeText(app, R.string.cannot_read, Toast.LENGTH_SHORT).show());
+            }
+        });
     }
 
     private void appSettings() {
@@ -241,17 +268,20 @@ public final class Settings extends Activity {
         else if (permissions.length > 0 && !shouldShowRequestPermissionRationale(permissions[0])) appSettings();
     }
 
-    /** Our own copy, no larger than the screen needs. */
-    // ponytail: read on the main thread, a beat for a large photo; move to a thread if it is felt
-    private void keep(Uri uri) throws IOException {
-        int most = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
-        Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), uri), (d, info, source) -> {
+    /** Our own copy, no larger than the screen needs, and what is in it. */
+    private static Bitmap keep(Context c, Uri uri, File made) throws IOException {
+        DisplayMetrics m = c.getResources().getDisplayMetrics();
+        int most = Math.max(m.widthPixels, m.heightPixels);
+        Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(), uri), (d, info, source) -> {
             d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
             float k = most / (float) Math.min(info.getSize().getWidth(), info.getSize().getHeight());
             if (k < 1) d.setTargetSize(Math.max(1, Math.round(info.getSize().getWidth() * k)), Math.max(1, Math.round(info.getSize().getHeight() * k)));
         });
-        try (OutputStream out = new FileOutputStream(Look.photoFile(this))) {
-            b.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        try (OutputStream out = new FileOutputStream(made)) {
+            if (!b.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw new IOException("not saved");
         }
+        b = BitmapFactory.decodeFile(made.getPath());
+        if (b == null) throw new IOException("not saved");
+        return b;
     }
 }

@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ListAdapter;
@@ -76,6 +77,9 @@ final class Panel extends Dialog {
         list.setVerticalScrollBarEnabled(false);
         list.setSelector(Look.outline(INK, PAPER, 0, 0, 0, 0, 0));
         list.setDrawSelectorOnTop(true);
+        // the panel lets outlines out of their views; rows that do not fit must stay in the list, not go on under the buttons
+        list.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+        list.setClipToOutline(true);
         list.setOnItemClickListener((l, v, i, id) -> {
             dismiss();
             then.accept(i);

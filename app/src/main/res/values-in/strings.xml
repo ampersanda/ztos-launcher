@@ -53,6 +53,8 @@
     <string name="keyboard">keyboard</string>
     <string name="keyboard_pick">aktif, pilih keyboard</string>
     <string name="keyboard_high">tinggi tombol: %d</string>
+    <string name="keyboard_sounds">suara tombol</string>
+    <string name="keyboard_quiet">tanpa suara tombol</string>
     <string name="keyboard_cursor">geser kursor</string>
     <string name="shots">foto terbaru di petak galeri</string>
     <string name="shots_off">aktifkan</string>

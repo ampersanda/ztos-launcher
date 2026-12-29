@@ -95,6 +95,8 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
             { rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> grid.scrolled()); }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onInterceptTouchEvent(e); }
             @Override public boolean onTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onTouchEvent(e); }
+            /** With more tiles than fit, it would itself take up and down to the next tile, out of a widget the keypad is in. */
+            @Override public boolean executeKeyEvent(KeyEvent e) { return !grid.inside() && super.executeKeyEvent(e); }
         };
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
@@ -268,8 +270,14 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         turn = Turn.run(parts(), null, true, root.getWidth(), root.getHeight(), () -> { });
     }
 
+    /** A photo chosen in the settings can be ready after we are back here. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener chosen = (s, key) -> {
+        if ("stamp".equals(key) && stamp != s.getInt("stamp", 0)) build();
+    };
+
     @Override protected void onResume() {
         super.onResume();
+        Look.prefs(this).registerOnSharedPreferenceChangeListener(chosen);
         if (stamp != Look.prefs(this).getInt("stamp", 0)) build();
         else if (away) comeBack();
         grid.play(true);
@@ -279,6 +287,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     @Override protected void onPause() {
         super.onPause();
+        Look.prefs(this).unregisterOnSharedPreferenceChangeListener(chosen);
         grid.play(false);
     }
 

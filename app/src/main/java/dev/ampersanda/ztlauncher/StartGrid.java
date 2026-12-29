@@ -57,6 +57,12 @@ final class StartGrid extends ViewGroup {
 
     boolean editing() { return edit != null; }
 
+    /** Whether the keypad is in a widget. */
+    boolean inside() {
+        for (TileView t : tiles) if (t.inside) return true;
+        return false;
+    }
+
     /** The keypad leaves the widget it is in. False if it is in none. */
     boolean leave() {
         for (TileView t : tiles) if (t.inside) {

@@ -70,7 +70,7 @@ final class Look {
         photo = null;
         // decoded again only when it is another file: every choice in the settings reads all of this
         File file = photoFile(c);
-        long now = file.lastModified() + file.length();
+        long now = mark(file);
         if (now != pictureOf) {
             pictureOf = now;
             picture = now == 0 ? null : BitmapFactory.decodeFile(file.getPath());
@@ -84,6 +84,17 @@ final class Look {
             fit.postTranslate((m.widthPixels - b.getWidth() * k) / 2, (m.heightPixels - b.getHeight() * k) / 2);
             photo.setLocalMatrix(fit);
         }
+    }
+
+    private static long mark(File f) { return f.lastModified() + f.length(); }
+
+    /** Another photo from now on: `made` becomes the launcher's file, and b is what is in it, so that it is not decoded here again. */
+    static void photo(Context c, File made, Bitmap b) {
+        File file = photoFile(c);
+        if (!made.renameTo(file)) return;
+        picture = b;
+        pictureOf = mark(file);
+        changed(c, prefs(c).edit());
     }
 
     /**

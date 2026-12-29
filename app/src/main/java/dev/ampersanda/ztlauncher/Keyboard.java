@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
 import android.text.InputType;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
@@ -26,7 +27,7 @@ import java.util.Locale;
  * The keyboard of ztMETRO, for every app: letters, figures and signs, and 24 faces. What is typed goes to the
  * app that asked for it and nowhere else: nothing is kept.
  */
-// ponytail: no key sounds or likely-letter touch targets yet; ztMETRO has them
+// ponytail: no likely-letter touch targets yet; ztMETRO has them
 public final class Keyboard extends InputMethodService {
     /** The most a key is high when the phone lies on its side. */
     private static final int HIGH_WIDE = 38, REPEAT_AFTER_MS = 450, REPEAT_MS = 60;
@@ -125,6 +126,14 @@ public final class Keyboard extends InputMethodService {
         if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 && from != null && from.getKeyboardType() == InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC
             && info != null && (info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && switchToPreviousInputMethod()) return true;
         return super.onKeyDown(code, e);
+    }
+
+    /** The phone's own key sounds. Android keeps them quiet while the phone is on silent or vibrate. */
+    private void sound(Keys.Key k) {
+        if (k == null || !Look.prefs(this).getBoolean("sounds", true)) return;
+        getSystemService(AudioManager.class).playSoundEffect(k.act == Keys.BACK ? AudioManager.FX_KEYPRESS_DELETE
+            : k.act == Keys.ENTER ? AudioManager.FX_KEYPRESS_RETURN
+            : k.act == Keys.SPACE ? AudioManager.FX_KEYPRESS_SPACEBAR : AudioManager.FX_KEYPRESS_STANDARD, -1);
     }
 
     private void type(Keys.Key k) {
@@ -234,6 +243,7 @@ public final class Keyboard extends InputMethodService {
                 finger = e.getPointerId(i);
                 press(Keys.at(keys, e.getX(i), e.getY(i) - over));
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                sound(pressed);
             } else if (action == MotionEvent.ACTION_MOVE) {
                 int at = e.findPointerIndex(finger);
                 Keys.Key k = at < 0 || pressed == null ? pressed : Keys.at(keys, e.getX(at), e.getY(at) - over);
@@ -290,6 +300,7 @@ public final class Keyboard extends InputMethodService {
         private void repeat() {
             if (pressed == null) return;
             Keys.Key k = pressed;
+            sound(k);
             type(k);
             if (pressed != k) return; // the keys were laid out anew
             repeated = true;
