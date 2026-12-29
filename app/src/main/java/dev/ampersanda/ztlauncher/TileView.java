@@ -21,6 +21,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
+import java.util.List;
 
 /** A tile on Start: an app, which turns over to show its newest notification, or a widget. The gallery's tile goes through the newest photos. */
 @SuppressLint("ViewConstructor")
@@ -186,11 +187,19 @@ final class TileView extends MetroView {
         widget = v;
         addView(v);
         if (!Look.square) return;
+        setForeground(Look.outline(Look.corner, 0, 0, 0, 0));
         // the whole tile cut to the chosen corner, whatever the widget draws
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline o) { o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Look.corner * Look.p); }
         });
         setClipToOutline(true);
+    }
+
+    /** The middle key on a widget: presses the one thing in it, or goes in among them. */
+    void enter() {
+        List<View> all = widget.getFocusables(FOCUS_FORWARD);
+        if (all.size() == 1) all.get(0).performClick();
+        else if (!all.isEmpty()) all.get(0).requestFocus();
     }
 
     @SuppressWarnings("deprecation")

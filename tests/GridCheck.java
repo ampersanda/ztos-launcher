@@ -46,6 +46,9 @@ public class GridCheck {
         // a pulled list follows at a third and does not go through its end to the other side
         check(Math.abs(Grid.pull(0, 100) - 35) < 0.01f && Math.abs(Grid.pull(0, -100) + 35) < 0.01f, "pull");
         check(Grid.pull(35, -200) == 0 && Grid.pull(-35, 200) == 0 && Grid.pull(35, -50) > 0, "pull back");
+        // a keypad key goes through its letters that have apps, from the first and round again
+        check(Grid.dial(2, "#abcz", 'z') == 'a' && Grid.dial(2, "#abcz", 'a') == 'b' && Grid.dial(2, "#abcz", 'c') == 'a', "keypad letters");
+        check(Grid.dial(2, "c", (char) 0) == 'c' && Grid.dial(2, "c", 'c') == 'c' && Grid.dial(3, "c", 'c') == 0, "keypad letters without apps");
         System.out.println("grid ok");
     }
 

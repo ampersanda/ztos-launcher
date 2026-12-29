@@ -18,6 +18,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.MediaStore;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -50,6 +51,8 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     private boolean loaded;
     private boolean wide;
     private int narrow;
+    /** What the keypad had selected on Start when the list was opened. */
+    private View left;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(null);
@@ -101,13 +104,21 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         pager = new Pager(this);
         pager.addView(scroll);
         pager.addView(list);
-        pager.locked = () -> grid.editing() || list.searching() || letters != null && letters.getParent() != null || menuOpen() || turning();
+        pager.locked = () -> grid.editing() || list.searching() || lettersOpen() || menuOpen() || turning();
+        pager.settled = () -> {
+            if (root.isInTouchMode()) return;
+            if (pager.page == 0 && left != null && left.isAttachedToWindow()) left.requestFocus();
+            else if (!pager.getChildAt((int) pager.page).hasFocus()) pager.getChildAt((int) pager.page).requestFocus();
+            left = null;
+        };
         root.addView(pager);
         setContentView(root);
         load();
     }
 
     private boolean menuOpen() { return menu != null && menu.open(); }
+
+    private boolean lettersOpen() { return letters != null && letters.getParent() != null; }
 
     private boolean turning() { return away || turn != null && turn.isRunning(); }
 
@@ -157,6 +168,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
             widgets.keepOnly(first);
             into.set(tiles);
             rows.set(apps);
+            if (!loaded) first();
             loaded = true;
         }, () -> {
             for (TileView t : into.tiles) t.invalidate();
@@ -257,6 +269,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         else if (away) comeBack();
         grid.play(true);
         Photos.load(getApplicationContext(), Look.narrow / 2, () -> grid.shots());
+        Update.daily(this);
     }
 
     @Override protected void onPause() {
@@ -282,6 +295,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     @Override protected void onStop() {
         super.onStop();
+        Update.left(this);
         widgets.host.stopListening();
         dropAll();
         // so that the next time Start is shown the tiles come in, however it was left
@@ -298,6 +312,8 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         boolean here = !away && hasWindowFocus();
         dropAll();
         pager.go(0, here);
+        left = null;
+        first();
         if (here) scroll.smoothScrollTo(0, 0);
         else scroll.scrollTo(0, 0);
     }
@@ -305,10 +321,59 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (menuOpen()) menu.close();
-        else if (letters != null && letters.getParent() != null) letters.close();
+        else if (lettersOpen()) letters.close();
         else if (list.searching()) list.searchEnd();
         else if (grid.editing()) grid.endEdit();
         else if (pager.page > 0) pager.go(0, true);
+    }
+
+    // ---- the keypad: what the thing selected has not taken itself
+
+    /** The keypad starts at the first tile. */
+    private void first() {
+        if (!root.isInTouchMode() && !grid.tiles.isEmpty()) grid.tiles.get(0).requestFocus();
+    }
+
+    /** To the other page, as a swipe does. */
+    private void turnPage(int to) {
+        if (to == 1) left = grid.findFocus();
+        pager.go(to, true);
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        return !e.isSystem() && !turning() && key(code, e.getRepeatCount() == 0) || super.onKeyDown(code, e);
+    }
+
+    private boolean key(int code, boolean once) {
+        boolean start = pager.page < 0.5f;
+        View on = getCurrentFocus();
+        if (code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_CLEAR) {
+            if (!once) return true; // held to clear the search: it does not go on to close it
+            if (menuOpen() || lettersOpen() || list.searching()) onBackPressed();
+            else turnPage(start ? 1 : 0);
+            return true;
+        }
+        if (menuOpen() || lettersOpen() || list.searching() || grid.editing()) return false;
+        if (code == KeyEvent.KEYCODE_DPAD_LEFT && !start) {
+            turnPage(0);
+            return true;
+        }
+        if (!start) return false;
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT && on != null) {
+            View next = on.focusSearch(View.FOCUS_RIGHT);
+            if (next != null && next != grid.arrow) return false;
+            turnPage(1);
+            return true;
+        }
+        String dial = code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 ? String.valueOf(code - KeyEvent.KEYCODE_0)
+            : code == KeyEvent.KEYCODE_STAR ? "*" : code == KeyEvent.KEYCODE_POUND ? "#" : null;
+        if (dial == null || !once) return false;
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dial, null)));
+        } catch (RuntimeException none) {
+            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
+        }
+        return true;
     }
 
     // ---- the list
@@ -326,7 +391,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     @Override protected void onActivityResult(int request, int result, Intent data) { widgets.result(request, result); }
 
-    @Override public void toList() { pager.go(1, true); }
+    @Override public void toList() { turnPage(1); }
 
     /** Whatever is open over Start or the list. */
     private void dropAll() {

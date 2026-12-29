@@ -18,6 +18,7 @@ final class RoundButton extends MetroView {
         super(c);
         this.kind = kind;
         setContentDescription(c.getString(text));
+        setForeground(Look.outline(24, 4, 4, 4, 4));
     }
 
     @Override protected void onDraw(Canvas c) {

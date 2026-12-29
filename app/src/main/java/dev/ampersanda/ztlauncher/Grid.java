@@ -72,6 +72,19 @@ final class Grid {
         return head < 0 ? null : new int[] {head, y - scroll};
     }
 
+    /** What the keys of a phone's keypad stand for in the app list, 0 to 9. */
+    static final String[] DIAL = {"\u25cb", "#", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+
+    /** Which letter a key goes to: the first of its letters that has apps, or the next one after `now`. 0: none has. */
+    static char dial(int key, String has, char now) {
+        String on = DIAL[key];
+        for (int i = 1, at = on.indexOf(now); i <= on.length(); i++) {
+            char c = on.charAt((at + i) % on.length());
+            if (has.indexOf(c) >= 0) return c;
+        }
+        return 0;
+    }
+
     private static boolean free(boolean[][] taken, int r, int c, int w, int h) {
         for (int y = r; y < r + h; y++) for (int x = c; x < c + w; x++) if (taken[y][x]) return false;
         return true;

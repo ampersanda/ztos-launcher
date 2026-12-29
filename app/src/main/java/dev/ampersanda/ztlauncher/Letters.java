@@ -6,6 +6,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.view.FocusFinder;
 import android.view.View;
 import android.view.ViewGroup;
 import java.util.function.Consumer;
@@ -24,8 +25,8 @@ final class Letters extends ViewGroup {
     Letters(Context c, Predicate<Character> has, Consumer<Character> pick) {
         super(c);
         setWillNotDraw(false);
-        setClickable(true);
         setOnClickListener(v -> close());
+        setFocusable(false);
         for (int i = 0; i < CELLS; i++) {
             char letter = i == 0 ? '#' : i == 27 ? Apps.OTHER : (char) ('a' + i - 1);
             boolean live = has.test(letter);
@@ -73,8 +74,12 @@ final class Letters extends ViewGroup {
     void open() {
         open = true;
         swing(-45, 0, 300, true);
+        if (!isInTouchMode()) requestFocus();
         getChildAt(1).sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
     }
+
+    /** The keypad stays among the letters. */
+    @Override public View focusSearch(View from, int way) { return FocusFinder.getInstance().findNextFocus(this, from, way); }
 
     void close() {
         if (!open) return;

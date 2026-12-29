@@ -12,6 +12,7 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SoundEffectConstants;
 import android.view.View;
@@ -71,6 +72,17 @@ final class AppList extends FrameLayout {
             private float downX, downY;
             /** A finger went down on the pinned letter's band while the list was still. */
             private boolean band;
+            @Override protected void onFocusChanged(boolean on, int way, android.graphics.Rect from) {
+                super.onFocusChanged(on, way, from);
+                if (on && !laying && !isInTouchMode()) post(AppList.this::enter);
+            }
+            /** Laying out its rows the list takes the focus for a moment, which is nobody coming in. */
+            private boolean laying;
+            @Override protected void layoutChildren() {
+                laying = true;
+                super.layoutChildren();
+                laying = false;
+            }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 // kept from the rows behind the pinned letter; the list itself still scrolls
                 boolean behind = e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() < pinBottom;
@@ -130,6 +142,7 @@ final class AppList extends FrameLayout {
         box.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         box.setPadding(Math.round(10 * p), 0, Math.round(10 * p), 0);
         box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setForeground(Look.outline(0, 0, 0, 0, 0));
         box.setVisibility(GONE);
         box.setOnEditorActionListener((v, action, e) -> {
             for (Object o : rows) if (o instanceof Apps.App) {
@@ -212,7 +225,79 @@ final class AppList extends FrameLayout {
 
     boolean has(char letter) { return rows.contains(letter); }
 
-    void jump(char letter) { list.setSelection(rows.indexOf(letter)); }
+    /** The letter goes to the top, and the keypad to the first app under it. */
+    void jump(char letter) { list.setSelectionFromTop(rows.indexOf(letter) + 1, isInTouchMode() ? Math.round(ROW * Look.p) : least()); }
+
+    // ---- the keypad
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        return e.getAction() == KeyEvent.ACTION_DOWN && !e.isAltPressed() && key(e.getKeyCode()) || super.dispatchKeyEvent(e);
+    }
+
+    private boolean key(int code) {
+        boolean on = list.hasFocus();
+        if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 && !searching) {
+            StringBuilder has = new StringBuilder();
+            for (int i : letters) has.append(rows.get(i));
+            Object now = on ? list.getSelectedItem() : null;
+            char to = Grid.dial(code - KeyEvent.KEYCODE_0, has.toString(), now instanceof Apps.App ? ((Apps.App) now).letter : 0);
+            if (to != 0) {
+                jump(to);
+                if (!on) list.requestFocus();
+            }
+            return true;
+        }
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (on) step(1);
+                else list.requestFocus();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (on) step(-1);
+                return on;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return on && !searching && search.requestFocus();
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (on && !searching) host.letters();
+                else if (search.isFocused()) list.requestFocus();
+                else return false;
+                return true;
+            case KeyEvent.KEYCODE_STAR:
+            case KeyEvent.KEYCODE_POUND:
+                if (searching) return false;
+                searchBegin();
+                return true;
+            default: return false;
+        }
+    }
+
+    /** An app that can be seen, all of it: not behind the pinned letter. */
+    private boolean shows(int at) {
+        View v = list.getChildAt(at - list.getFirstVisiblePosition());
+        return v != null && rows.get(at) instanceof Apps.App && v.getTop() >= Math.max(pinBottom, list.getPaddingTop()) && v.getBottom() <= list.getHeight();
+    }
+
+    /** The keypad comes into the list: to the app it was on, or the first that can be seen. */
+    private void enter() {
+        if (!list.hasFocus()) return;
+        int first = list.getFirstVisiblePosition(), at = list.getSelectedItemPosition();
+        for (int i = first; !shows(at) && i <= list.getLastVisiblePosition(); i++) if (shows(i)) at = i;
+        if (shows(at)) list.setSelectionFromTop(at, Math.max(least(), list.getChildAt(at - first).getTop() - list.getPaddingTop()));
+    }
+
+    /** How near the top of the list the app selected can be: under the pinned letter, with room for its outline. */
+    private int least() { return searching ? 0 : Math.round((ROW + 5) * Look.p); }
+
+    /** To the next app up or down, past the letters, keeping clear of the pinned one. Up from the first is search. */
+    private void step(int by) {
+        int to = list.getSelectedItemPosition(), row = Math.round(ROW * Look.p);
+        do to += by; while (to >= 0 && to < rows.size() && rows.get(to) instanceof Character);
+        if (to < 0) (searching ? box : search).requestFocus();
+        if (to < 0 || to >= rows.size() || list.getChildCount() == 0) return;
+        int top = list.getChildAt(0).getTop() + (to - list.getFirstVisiblePosition()) * row;
+        int most = list.getHeight() - list.getPaddingBottom() - row;
+        list.setSelectionFromTop(to, Math.max(least(), Math.min(most, top) - list.getPaddingTop()));
+    }
 
     boolean searching() { return searching; }
 
@@ -251,6 +336,7 @@ final class AppList extends FrameLayout {
 
     private final class RowView extends MetroView {
         private Object what;
+        private float outlined = -1;
 
         RowView(Context c) {
             super(c);
@@ -276,6 +362,9 @@ final class AppList extends FrameLayout {
         void set(Object o) {
             what = o;
             Turn.rest(this);
+            setFocusable(o instanceof Apps.App); // the keypad goes past the letters
+            float x = searching ? 16 : LEFT;
+            if (x != outlined) setForeground(Look.outline(0, (outlined = x) - 5, -5, 8, ROW - ICON - 5));
             setContentDescription(o instanceof Apps.App ? ((Apps.App) o).label
                 : getContext().getString(R.string.jump, (char) o == Apps.OTHER ? getContext().getString(R.string.other_letters) : o.toString()));
             invalidate();

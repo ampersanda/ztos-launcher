@@ -24,12 +24,29 @@ Tested on an Android 16 emulator and on a Pixel 6.
 - Tiles swing away when an app opens and swing back afterwards
 - 20 accent colours, dark or light background, a photo behind the tiles and 2 to 4 tiles in a row
 - Portrait and landscape
+- Phones with a keypad, such as the CAT S22 Flip: an outline shows what is selected
+- New versions from GitHub
 
-Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and has no internet permission.
+## Keypad
+
+| Key | On Start | In the app list |
+| --- | --- | --- |
+| Arrows | Select a tile. Right from the last tile in a row opens the app list | Up and down select an app. Left goes to search and then to Start, right shows the letters |
+| OK | Open | Open |
+| Hold OK | Move, resize or unpin the tile | Menu of the app |
+| C (backspace) | Open the app list | Back to Start |
+| 0 to 9 | Open the phone app with that number | Go to an app by its letter: 2 for a, again for b |
+| * and # | Open the phone app | Search |
+
+While you edit a tile, the arrows move it, OK changes its size, C unpins it and Back finishes.
+
+Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and never sends them anywhere.
 
 Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.
 
 The keyboard is turned on in Android's settings, which "Launcher settings" opens for you. What you type goes to the app you type in and nowhere else.
+
+Once a day the launcher asks GitHub whether there is a new version. That is all it uses the internet for, and it sends nothing about you or your phone. GitHub sees your IP address, as any website does. You can turn this off in "Launcher settings", or tap "check for updates now" there yourself. The first time, Android asks you to allow the launcher to install apps. After that, Android 12 and later put new versions in while you use another app. Older versions of Android ask each time.
 
 App shortcuts appear once the launcher is your home app, because Android only gives them to the home app.
 
@@ -50,7 +67,9 @@ Then open "Launcher settings" and tap "use as home app".
 
 For a release build, run `./gradlew assembleRelease`. The APK is signed when `~/.android/ztlauncher/signing.properties` has `storeFile` and `password` lines for a keystore with the alias `ztlauncher`.
 
-`tests/run.sh` checks the tile layout and the icon shapes without a phone.
+For a new version, raise `versionCode` and `versionName` in `app/build.gradle` and publish a GitHub release with the tag `v` and the `versionName`, with the signed APK attached. Phones find it within a day.
+
+`tests/run.sh` checks the tile layout, the icon shapes and the version numbers without a phone.
 
 ## Licence
 

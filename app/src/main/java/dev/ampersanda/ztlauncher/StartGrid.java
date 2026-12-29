@@ -3,7 +3,9 @@ package dev.ampersanda.ztlauncher;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -47,6 +49,7 @@ final class StartGrid extends ViewGroup {
         addView(arrow);
         for (RoundButton b : new RoundButton[] {unpin, resize}) {
             b.setVisibility(GONE);
+            b.setFocusable(false); // the keypad has keys for these while a tile is edited
             b.setTranslationZ(2);
             addView(b);
         }
@@ -56,12 +59,14 @@ final class StartGrid extends ViewGroup {
 
     void set(List<TileView> next) {
         endEdit();
+        String had = getFocusedChild() instanceof TileView ? ((TileView) getFocusedChild()).app.key : null;
         for (TileView t : tiles) removeView(t);
         tiles.clear();
         for (TileView t : next) put(t);
         live();
         play(playing);
         requestLayout();
+        if (!isInTouchMode()) for (TileView t : tiles) if (t.app.key.equals(had)) t.requestFocus();
     }
 
     private void put(TileView t) {
@@ -69,6 +74,7 @@ final class StartGrid extends ViewGroup {
         t.setOnClickListener(v -> {
             if (edit != null) endEdit();
             else if (t.widget == null) host.open(t);
+            else if (!isInTouchMode()) t.enter();
         });
         t.setOnLongClickListener(v -> {
             beginEdit(t);
@@ -99,13 +105,55 @@ final class StartGrid extends ViewGroup {
         if (edit == null) return;
         int most = edit.widget == null ? Grid.WIDE : Grid.LARGE;
         edit.size = edit.size < most ? edit.size + 1 : edit.widget == null ? Grid.SMALL : Grid.MEDIUM;
+        arrive();
+    }
+
+    /** The edited tile is at its new place at once; the others slide to theirs. */
+    private void arrive() {
         slide();
         edit.animate().cancel();
+        edit.setScaleX(1.06f);
+        edit.setScaleY(1.06f);
         edit.setTranslationX(0);
         edit.setTranslationY(0);
         edit.invalidate();
         placeBadges();
         host.save();
+    }
+
+    /** While a tile is edited the keypad is its: the arrows move it, the middle key resizes it and C unpins it. */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (edit == null || e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
+        boolean first = e.getRepeatCount() == 0; // the press that began the editing may still be held
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return move(FOCUS_LEFT);
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return move(FOCUS_RIGHT);
+            case KeyEvent.KEYCODE_DPAD_UP: return move(FOCUS_UP);
+            case KeyEvent.KEYCODE_DPAD_DOWN: return move(FOCUS_DOWN);
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+                if (first) resize();
+                return true;
+            case KeyEvent.KEYCODE_DEL:
+            case KeyEvent.KEYCODE_CLEAR:
+                if (first) remove(edit);
+                return true;
+            default: return super.dispatchKeyEvent(e);
+        }
+    }
+
+    /** The edited tile takes the place of the one next to it. */
+    private boolean move(int way) {
+        if (dragging) return true;
+        edit.requestFocus();
+        View next = edit.focusSearch(way);
+        int from = tiles.indexOf(edit), to = next instanceof TileView ? tiles.indexOf(next) : way == FOCUS_DOWN ? tiles.size() - 1 : from;
+        if (to < 0 || to == from) return true;
+        tiles.add(to, tiles.remove(from));
+        arrive();
+        TileView t = edit;
+        t.post(() -> t.requestRectangleOnScreen(new Rect(0, 0, t.w, t.h)));
+        return true;
     }
 
     // ---- layout

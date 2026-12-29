@@ -45,6 +45,9 @@ public final class Settings extends Activity {
 
     private void build() {
         float p = Look.p;
+        // built anew after every choice: the keypad stays where it was
+        View on = getCurrentFocus();
+        int at = on == null || on.isInTouchMode() || page == null ? -1 : page.getFocusables(View.FOCUS_FORWARD).indexOf(on);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Look.back);
         scroll.setClipToPadding(false);
@@ -89,6 +92,9 @@ public final class Settings extends Activity {
         head(R.string.accent);
         GridLayout colours = new GridLayout(this);
         colours.setColumnCount(5);
+        colours.setClipChildren(false);
+        page.setClipChildren(false);
+        page.setClipToPadding(false);
         int cell = (Math.min(getResources().getDisplayMetrics().widthPixels, Math.round(500 * p)) - 2 * side) / 5, gap = Math.round(5 * p);
         for (int i = 0; i < Look.ACCENTS.length; i++) {
             int colour = Look.ACCENTS[i];
@@ -99,11 +105,12 @@ public final class Settings extends Activity {
             v.setBackground(d);
             v.setContentDescription(getString(R.string.accent_n, i + 1));
             v.setSelected(colour == Look.accent);
+            v.setForeground(Look.outline(0, -4, -4, -4, -4)); // around it: the line inside is the colour in use
             v.setOnClickListener(x -> set(edit().putInt("accent", colour)));
-            GridLayout.LayoutParams at = new GridLayout.LayoutParams();
-            at.width = at.height = cell - gap;
-            at.setMargins(0, 0, gap, gap);
-            colours.addView(v, at);
+            GridLayout.LayoutParams place = new GridLayout.LayoutParams();
+            place.width = place.height = cell - gap;
+            place.setMargins(0, 0, gap, gap);
+            colours.addView(v, place);
         }
         page.addView(colours);
 
@@ -127,9 +134,17 @@ public final class Settings extends Activity {
             int n = units;
             choice(String.valueOf(n / 2), Look.units == n, () -> set(edit().putInt("units", n)));
         }
+        head(R.string.updates);
+        choice(R.string.updates_on, Update.on(this), () -> set(edit().putBoolean("updates", true)));
+        choice(R.string.updates_off, !Update.on(this), () -> set(edit().putBoolean("updates", false)));
+        choice(Update.button(this), false, () -> Update.now(this, this::build));
+        words(getString(R.string.version, Update.version(this)), 14, false);
+
         TextView about = words(R.string.about, 14, false);
         ((ViewGroup.MarginLayoutParams) about.getLayoutParams()).topMargin = Math.round(28 * p);
         setContentView(scroll);
+        java.util.List<View> all = page.getFocusables(View.FOCUS_FORWARD);
+        if (at >= 0 && !all.isEmpty()) all.get(Math.min(at, all.size() - 1)).requestFocus();
         scroll.post(() -> scroll.scrollTo(0, scrolled));
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> scrolled = y);
     }
@@ -169,12 +184,18 @@ public final class Settings extends Activity {
         bar.setMin(least);
         bar.setMax(most);
         bar.setProgress(now);
+        bar.setKeyProgressIncrement(1);
+        bar.setForeground(Look.outline(0, 0, 0, 0, 0));
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.accent));
         bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.accent));
         bar.setContentDescription(getString(text, now));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { size.setText(getString(text, v)); }
-            @Override public void onStartTrackingTouch(SeekBar b) { }
+            private boolean finger;
+            @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
+                size.setText(getString(text, v));
+                if (user && !finger) Look.changed(Settings.this, edit().putInt(key, v)); // by the keypad, which does not let go
+            }
+            @Override public void onStartTrackingTouch(SeekBar b) { finger = true; }
             @Override public void onStopTrackingTouch(SeekBar b) { set(edit().putInt(key, b.getProgress())); }
         });
         page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * getResources().getDisplayMetrics().density)));
@@ -187,6 +208,7 @@ public final class Settings extends Activity {
         t.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
         t.setGravity(android.view.Gravity.CENTER_VERTICAL);
         t.setSelected(on);
+        t.setForeground(Look.outline(0, -8, 0, -8, 0));
         if (on) t.setTextColor(Look.accent);
         t.setOnClickListener(v -> then.run());
     }

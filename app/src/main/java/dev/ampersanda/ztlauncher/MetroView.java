@@ -24,6 +24,7 @@ abstract class MetroView extends FrameLayout {
         setWillNotDraw(false);
         setClickable(true);
         setFocusable(true);
+        setForeground(Look.outline(0, 0, 0, 0, 0));
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

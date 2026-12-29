@@ -10,6 +10,11 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.util.DisplayMetrics;
 import java.io.File;
 
@@ -79,6 +84,26 @@ final class Look {
             fit.postTranslate((m.widthPixels - b.getWidth() * k) / 2, (m.heightPixels - b.getHeight() * k) / 2);
             photo.setLocalMatrix(fit);
         }
+    }
+
+    /**
+     * A foreground that shows which thing the keypad has selected; nothing is drawn while a finger is used.
+     * A line in the theme's ink with one in its background inside it, so that it is seen on any colour.
+     * corner is how round it is and the rest how far in from the view's edges it goes, in points.
+     */
+    static Drawable outline(int corner, float left, float top, float right, float bottom) {
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_focused}, new InsetDrawable(
+            new LayerDrawable(new Drawable[] {line(back, 5, corner), line(fore, 3, corner)}),
+            Math.round(left * p), Math.round(top * p), Math.round(right * p), Math.round(bottom * p)));
+        return d;
+    }
+
+    private static Drawable line(int colour, int width, int corner) {
+        GradientDrawable d = new GradientDrawable();
+        d.setStroke(Math.round(width * p), colour);
+        d.setCornerRadius(corner * p);
+        return d;
     }
 
     /** How many small tiles go in a row this wide. */
