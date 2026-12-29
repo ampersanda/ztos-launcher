@@ -16,13 +16,15 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * The keyboard of ztMETRO, for every app: letters, figures and signs, and 24 faces. What is typed goes to the
- * app that asked for it and nowhere else: nothing is kept, and the launcher has no internet permission.
+ * app that asked for it and nowhere else: nothing is kept.
  */
 // ponytail: no key sounds or likely-letter touch targets yet; ztMETRO has them
 public final class Keyboard extends InputMethodService {
@@ -89,6 +91,31 @@ public final class Keyboard extends InputMethodService {
         boolean lines = info == null || info.inputType == InputType.TYPE_NULL || (info.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
         for (int i = 0; i < Math.abs(dx); i++) sendDownUpKeyEvents(dx < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
         for (int i = 0; lines && i < Math.abs(dy); i++) sendDownUpKeyEvents(dy < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
+    }
+
+    /** Whether the phone has number keys of its own, as a flip phone does. */
+    static boolean keypad() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d == null || d.isVirtual() || d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC) continue;
+            boolean[] has = d.hasKeys(KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_9);
+            if (has[0] && has[1]) return true;
+        }
+        return false;
+    }
+
+    /**
+     * On a phone with a keypad a keyboard that types letters with it takes over at once, so this one does not cover the
+     * screen: Traditional T9, or Kika, which the CAT S22 Flip comes with. Without one this stays: only it has letters then.
+     */
+    @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        super.onStartInput(info, restarting);
+        if ((info.inputType & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT || !keypad()) return;
+        for (InputMethodInfo m : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
+            if (!m.getPackageName().matches(".*(tt9|kika).*")) continue;
+            switchInputMethod(m.getId());
+            return;
+        }
     }
 
     /** The keys of a phone's own keypad have letters on them, which its own keyboard knows how to type: that takes over from here. */

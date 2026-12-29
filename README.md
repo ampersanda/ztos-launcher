@@ -46,7 +46,9 @@ While you edit a tile, the arrows move it, OK changes its size, C unpins it and 
 
 OK on a widget with several buttons goes in among them: the arrows select a button and OK presses it. Back or C goes back to the tiles. A widget with one button is pressed at once.
 
-If the ztOS keyboard is on and you type letters with the keypad, the keyboard you used before it takes over, which on such a phone is its own.
+Search shows no keyboard on the screen when you open it with the keypad: 46 finds Gmail, and OK opens the first app found.
+
+To type letters with the keypad in other apps, turn on a keyboard that can, such as [Traditional T9](https://github.com/sspanak/tt9) or the one your phone came with. The ztOS keyboard makes way for Traditional T9 and Kika, and for any other once you press a number key.
 
 Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and never sends them anywhere.
 

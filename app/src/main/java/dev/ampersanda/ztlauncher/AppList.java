@@ -164,6 +164,11 @@ final class AppList extends FrameLayout {
             }
             return true;
         });
+        box.setOnKeyListener((v, code, e) -> { // the middle key would bring up the keyboard
+            if (code != KeyEvent.KEYCODE_DPAD_CENTER) return false;
+            if (e.getAction() == KeyEvent.ACTION_UP) box.onEditorAction(EditorInfo.IME_ACTION_GO);
+            return true;
+        });
         box.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
@@ -350,7 +355,8 @@ final class AppList extends FrameLayout {
         look();
         fill();
         box.requestFocus();
-        getContext().getSystemService(InputMethodManager.class).showSoftInput(box, 0);
+        // the number keys find apps too, so with them there is no keyboard over the list
+        if (isInTouchMode() && !Keyboard.keypad()) getContext().getSystemService(InputMethodManager.class).showSoftInput(box, 0);
     }
 
     void searchEnd() {
