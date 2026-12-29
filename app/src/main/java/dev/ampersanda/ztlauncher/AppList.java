@@ -29,6 +29,8 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Every app by name, under letters, with search. Sizes as on the Lumia (LIST_* in ztMETRO). */
 @SuppressLint("ViewConstructor")
@@ -37,11 +39,15 @@ final class AppList extends FrameLayout {
         void open(Apps.App app, View row);
         void menu(Apps.App app, View row);
         void letters();
+        boolean hasWidget(Apps.App app);
+        void addWidget(Apps.App app);
     }
 
     static final int ICON = 45, ROW = 55, LEFT = 80, TOP = 17;
     final ListView list;
-    final RoundButton search;
+    final RoundButton search, widgets;
+    /** The apps shown while only those with widgets are, which are then chosen to add one. Null: all are shown. */
+    private Set<Apps.App> only;
     /** The letter whose rows are passing, kept at the top as list_pinned() in ztMETRO. */
     final View pin;
     /** Rows above this (in the list) do not show nor take a tap: they are behind the pinned letter. 0: no letter is pinned. */
@@ -133,6 +139,12 @@ final class AppList extends FrameLayout {
         at.leftMargin = Math.round(51 * p) - round / 2 - Math.round(8 * p);
         at.topMargin = Math.round((TOP + ICON / 2f) * p) - round / 2;
         addView(search, at);
+        widgets = new RoundButton(c, RoundButton.WIDGETS, R.string.with_widgets);
+        widgets.setOnClickListener(v -> filter(only == null));
+        LayoutParams under = new LayoutParams(round, round);
+        under.leftMargin = at.leftMargin;
+        under.topMargin = at.topMargin + Math.round(ROW * p);
+        addView(widgets, under);
         box = new EditText(c);
         box.setHint(R.string.search);
         box.setTypeface(Look.semilight);
@@ -146,7 +158,7 @@ final class AppList extends FrameLayout {
         box.setVisibility(GONE);
         box.setOnEditorActionListener((v, action, e) -> {
             for (Object o : rows) if (o instanceof Apps.App) {
-                host.open((Apps.App) o, null);
+                choose((Apps.App) o, null);
                 break;
             }
             return true;
@@ -169,12 +181,34 @@ final class AppList extends FrameLayout {
         box.setBackgroundColor(Look.back == 0xff000000 ? 0xffffffff : 0xffe0e0e0);
         band.setBackgroundColor(Look.back);
         search.invalidate();
+        widgets.invalidate();
         adapter.notifyDataSetChanged();
     }
 
     void set(List<Apps.App> next) {
         apps = next;
+        if (only != null) only = withWidgets();
         fill();
+    }
+
+    private Set<Apps.App> withWidgets() { return apps.stream().filter(host::hasWidget).collect(Collectors.toSet()); }
+
+    private void choose(Apps.App app, View row) {
+        if (only != null) host.addWidget(app);
+        else host.open(app, row);
+    }
+
+    boolean filtered() { return only != null; }
+
+    /** Only the apps that have widgets, or all again. */
+    void filter(boolean on) {
+        if (on == (only != null)) return;
+        only = on ? withWidgets() : null;
+        widgets.on = on;
+        widgets.setSelected(on);
+        widgets.invalidate();
+        fill();
+        list.setAdapter(adapter); // from the top
     }
 
     private static String plain(String s) {
@@ -186,8 +220,10 @@ final class AppList extends FrameLayout {
         String q = searching ? plain(box.getText().toString().trim()) : "";
         char letter = 0;
         for (Apps.App a : apps) {
+            if (only != null && !only.contains(a)) continue;
             if (searching) {
-                if (plain(a.label).contains(q)) rows.add(a);
+                String name = plain(a.label);
+                if (name.contains(q) || Grid.spells(name, q)) rows.add(a);
                 continue;
             }
             if (a.letter != letter) rows.add(letter = a.letter);
@@ -250,16 +286,19 @@ final class AppList extends FrameLayout {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 if (on) step(1);
+                else if (search.isFocused()) widgets.requestFocus();
                 else list.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
                 if (on) step(-1);
-                return on;
+                else if (widgets.isFocused()) search.requestFocus();
+                else return false;
+                return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 return on && !searching && search.requestFocus();
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 if (on && !searching) host.letters();
-                else if (search.isFocused()) list.requestFocus();
+                else if (search.isFocused() || widgets.isFocused()) list.requestFocus();
                 else return false;
                 return true;
             case KeyEvent.KEYCODE_STAR:
@@ -305,6 +344,7 @@ final class AppList extends FrameLayout {
         searching = true;
         box.setVisibility(VISIBLE);
         search.setVisibility(GONE);
+        widgets.setVisibility(GONE);
         look();
         fill();
         box.requestFocus();
@@ -318,6 +358,7 @@ final class AppList extends FrameLayout {
         box.setText("");
         box.setVisibility(GONE);
         search.setVisibility(VISIBLE);
+        widgets.setVisibility(VISIBLE);
         look();
         fill();
         list.setAdapter(adapter);
@@ -341,7 +382,7 @@ final class AppList extends FrameLayout {
         RowView(Context c) {
             super(c);
             setOnClickListener(v -> {
-                if (what instanceof Apps.App) host.open((Apps.App) what, this);
+                if (what instanceof Apps.App) choose((Apps.App) what, this);
                 else host.letters();
             });
             setOnLongClickListener(v -> {

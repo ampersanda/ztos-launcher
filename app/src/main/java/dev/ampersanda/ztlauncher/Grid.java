@@ -85,6 +85,18 @@ final class Grid {
         return 0;
     }
 
+    /** Whether a word in `name` begins with what the keys pressed can spell: 225 finds Calculator. 0 is a space. name is in small letters without accents. */
+    static boolean spells(String name, String keys) {
+        if (!keys.matches("[0-9]+")) return false;
+        StringBuilder as = new StringBuilder(" ");
+        for (char c : name.toCharArray()) {
+            int key = c >= '0' && c <= '9' ? c - '0' : 9;
+            while (key > 1 && !(c >= '0' && c <= '9') && DIAL[key].indexOf(c) < 0) key--;
+            as.append(key > 1 || c == '0' || c == '1' ? (char) ('0' + key) : ' ');
+        }
+        return as.indexOf(" " + keys.replace('0', ' ')) >= 0;
+    }
+
     private static boolean free(boolean[][] taken, int r, int c, int w, int h) {
         for (int y = r; y < r + h; y++) for (int x = c; x < c + w; x++) if (taken[y][x]) return false;
         return true;

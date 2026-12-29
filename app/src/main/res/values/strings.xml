@@ -4,6 +4,7 @@
     <string name="settings_title">settings</string>
     <string name="all_apps">All apps</string>
     <string name="search">Search apps</string>
+    <string name="with_widgets">Apps with widgets</string>
     <string name="unpin">Unpin from Start</string>
     <string name="resize">Change tile size</string>
     <string name="pin">Pin to Start</string>

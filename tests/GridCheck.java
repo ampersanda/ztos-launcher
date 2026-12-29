@@ -49,6 +49,10 @@ public class GridCheck {
         // a keypad key goes through its letters that have apps, from the first and round again
         check(Grid.dial(2, "#abcz", 'z') == 'a' && Grid.dial(2, "#abcz", 'a') == 'b' && Grid.dial(2, "#abcz", 'c') == 'a', "keypad letters");
         check(Grid.dial(2, "c", (char) 0) == 'c' && Grid.dial(2, "c", 'c') == 'c' && Grid.dial(3, "c", 'c') == 0, "keypad letters without apps");
+        // keys pressed in the search find names by their letters, from the start of any word
+        check(Grid.spells("calculator", "225") && Grid.spells("calculator", "2") && Grid.spells("play store", "78") && Grid.spells("play store", "7529078"), "keypad search");
+        check(!Grid.spells("calculator", "52") && !Grid.spells("calculator", "2259") && !Grid.spells("calculator", "") && !Grid.spells("calculator", "ca"), "keypad search finds too much");
+        check(Grid.spells("mp3 player", "673") && Grid.spells("2 fast", "2"), "figures in a name");
         System.out.println("grid ok");
     }
 

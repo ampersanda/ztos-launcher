@@ -19,6 +19,8 @@ Tested on an Android 16 emulator and on a Pixel 6.
 - The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
 - The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice
 - Hold an app in the list for ztMETRO's menu; Start and the list give way when pulled past their ends
+- Search with the number keys: 225 finds Calculator
+- A button under search shows only the apps that have widgets, to add one
 - Widgets as medium, wide or large tiles, with square corners or a corner size of your choice in the settings
 - White icons for almost every app, made from the app's own icon when there is no white one
 - Tiles swing away when an app opens and swing back afterwards
@@ -31,7 +33,7 @@ Tested on an Android 16 emulator and on a Pixel 6.
 
 | Key | On Start | In the app list |
 | --- | --- | --- |
-| Arrows | Select a tile. Right from the last tile in a row opens the app list | Up and down select an app. Left goes to search and then to Start, right shows the letters |
+| Arrows | Select a tile. Right from the last tile in a row opens the app list | Up and down select an app. Left goes to search, with the button for apps with widgets under it, and then to Start, right shows the letters |
 | OK | Open | Open |
 | Hold OK | Move, resize or unpin the tile | Menu of the app |
 | C (backspace) | Open the app list | Back to Start |

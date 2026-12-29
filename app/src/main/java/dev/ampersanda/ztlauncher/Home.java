@@ -241,7 +241,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
                 View v = rows.getChildAt(i);
                 parts.add(new Turn.Part(v, at[0], at[1] + v.getTop(), true, true, false));
             }
-            if (!list.searching()) parts.add(new Turn.Part(list.search, at[0] + list.search.getLeft(), at[1] + list.search.getTop(), true, true, false));
+            if (!list.searching()) for (View v : new View[] {list.search, list.widgets}) parts.add(new Turn.Part(v, at[0] + v.getLeft(), at[1] + v.getTop(), true, true, false));
             if (list.pin.getVisibility() == View.VISIBLE) {
                 list.pin.getLocationInWindow(at);
                 parts.add(new Turn.Part(list.pin, at[0], at[1], true, true, false));
@@ -258,6 +258,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         Turn.rest(grid.arrow);
         for (int i = 0; i < list.list.getChildCount(); i++) Turn.rest(list.list.getChildAt(i));
         Turn.rest(list.search);
+        Turn.rest(list.widgets);
         Turn.rest(list.pin);
         if (!loaded || root.getWidth() == 0) return;
         turn = Turn.run(parts(), null, true, root.getWidth(), root.getHeight(), () -> { });
@@ -323,6 +324,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         if (menuOpen()) menu.close();
         else if (lettersOpen()) letters.close();
         else if (list.searching()) list.searchEnd();
+        else if (list.filtered() && pager.page > 0.5f) list.filter(false);
         else if (grid.editing()) grid.endEdit();
         else if (pager.page > 0) pager.go(0, true);
     }
@@ -385,6 +387,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     private void pin(TileView t) {
         if (t == null) return;
         grid.pin(t);
+        list.filter(false);
         pager.go(0, true);
         scroll.post(() -> scroll.smoothScrollTo(0, grid.getHeight()));
     }
@@ -398,6 +401,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         if (menu != null) menu.close();
         grid.endEdit();
         list.searchEnd();
+        list.filter(false);
         dropLetters();
     }
 
@@ -433,6 +437,17 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     /** In small letters, as ztMETRO writes its menus. */
     private String low(int words) { return getString(words).toLowerCase(java.util.Locale.getDefault()); }
 
+    @Override public boolean hasWidget(Apps.App app) { return !widgets.of(app).isEmpty(); }
+
+    @Override public void addWidget(Apps.App app) {
+        List<AppWidgetProviderInfo> found = widgets.of(app);
+        if (found.size() == 1) widgets.add(found.get(0));
+        if (found.size() < 2) return;
+        String[] names = new String[found.size()];
+        for (int k = 0; k < names.length; k++) names[k] = found.get(k).loadLabel(getPackageManager());
+        new AlertDialog.Builder(this).setTitle(R.string.add_widget).setItems(names, (d, k) -> widgets.add(found.get(k))).show();
+    }
+
     @Override public void menu(Apps.App app, View row) {
         if (menuOpen()) return;
         RowMenu m = menu = new RowMenu(this, row);
@@ -452,16 +467,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
             if (on != null) grid.remove(on);
             else pin(new TileView(this, app, Grid.MEDIUM));
         });
-        List<AppWidgetProviderInfo> found = widgets.of(app);
-        if (!found.isEmpty()) m.add(low(R.string.add_widget), () -> {
-            if (found.size() == 1) {
-                widgets.add(found.get(0));
-                return;
-            }
-            String[] names = new String[found.size()];
-            for (int k = 0; k < names.length; k++) names[k] = found.get(k).loadLabel(getPackageManager());
-            new AlertDialog.Builder(this).setTitle(R.string.add_widget).setItems(names, (d, k) -> widgets.add(found.get(k))).show();
-        });
+        if (hasWidget(app)) m.add(low(R.string.add_widget), () -> addWidget(app));
         m.add(low(R.string.app_info), () -> launcher.startAppDetailsActivity(app.component, app.user, null, null));
         if (!app.system) m.add(low(R.string.uninstall), () ->
             startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.getPackageName(), null))
