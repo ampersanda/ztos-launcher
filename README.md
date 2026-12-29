@@ -31,6 +31,8 @@ Tested on an Android 16 emulator and on a Pixel 6.
 
 ## Keypad
 
+![Selecting, moving and resizing tiles with the keys of a CAT S22 Flip](docs/keypad.gif)
+
 | Key | On Start | In the app list |
 | --- | --- | --- |
 | Arrows | Select a tile. Right from the last tile in a row opens the app list | Up and down select an app. Left goes to search, with the button for apps with widgets under it, and then to Start, right shows the letters |
