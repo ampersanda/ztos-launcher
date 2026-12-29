@@ -52,9 +52,7 @@ App shortcuts appear once the launcher is your home app, because Android only gi
 
 ## What is missing
 
-- The ztOS lock screen and action centre, because Android keeps those for the system
-- On the keyboard: key sounds
-- Shortcuts that apps ask to place on the home screen, such as websites from Chrome
+See the [open issues](https://github.com/ampersanda/ztos-launcher/issues).
 
 ## Build
 
