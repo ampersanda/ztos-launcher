@@ -42,6 +42,10 @@
     <string name="update_loading">Downloading the update</string>
     <string name="about">Based on ztMETRO from ztOS. Free software under the GNU GPL version 3 or later.</string>
     <string name="add_widget">Add widget</string>
+    <string name="cancel">Cancel</string>
+    <string name="tile_medium">medium tile</string>
+    <string name="tile_wide">wide tile</string>
+    <string name="tile_large">large tile</string>
     <string name="live">notifications on tiles</string>
     <string name="live_on">on, change in Android settings</string>
     <string name="live_off">turn on in Android settings</string>
@@ -57,7 +61,7 @@
         <item quantity="other">%d notifications</item>
     </plurals>
     <string name="widgets">widgets</string>
-    <string name="widgets_own">as the app draws them</string>
+    <string name="widgets_own">keep the app\'s look</string>
     <string name="widgets_square">on a tile</string>
     <string name="widgets_corner">corners: %d (0 is square)</string>
 </resources>

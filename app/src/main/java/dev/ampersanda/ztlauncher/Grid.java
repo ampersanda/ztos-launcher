@@ -48,6 +48,12 @@ final class Grid {
         return new float[] {k, (w - bw * k) / 2, (h - bh * k) / 2 + room * (0.5f - drift)};
     }
 
+    /**
+     * How far past its end a thrown list is, `ms` after it got there at `v` points a millisecond, as scroll_step() in
+     * ztMETRO: it carries no more than 1.4 of that over, and a spring draws it back without a bounce.
+     */
+    static float past(float v, float ms) { return Math.max(-1.4f, Math.min(1.4f, v)) * ms * (float) Math.exp(-0.016f * ms); }
+
     /** A list pulled `over` past its end, the finger going on by `by`: it follows at a third, and back at the end it stays there. */
     static float pull(float over, float by) {
         float next = over + by * 0.35f;

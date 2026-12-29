@@ -12,6 +12,8 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextUtils;
@@ -185,6 +187,7 @@ final class TileView extends MetroView {
 
     void hold(AppWidgetHostView v) {
         widget = v;
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS); // the arrows go from tile to tile, past what is in it
         addView(v);
         if (!Look.square) return;
         setForeground(Look.outline(Look.corner, 0, 0, 0, 0));
@@ -195,11 +198,68 @@ final class TileView extends MetroView {
         setClipToOutline(true);
     }
 
+    /** The keypad is in the widget: the arrows go among its buttons and stay there until leave(). */
+    boolean inside;
+    private final Drawable ring = Look.outline(0, -2, -2, -2, -2);
+
     /** The middle key on a widget: presses the one thing in it, or goes in among them. */
     void enter() {
+        setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         List<View> all = widget.getFocusables(FOCUS_FORWARD);
+        inside = all.size() > 1;
+        if (inside) all.get(0).requestFocus();
+        else setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         if (all.size() == 1) all.get(0).performClick();
-        else if (!all.isEmpty()) all.get(0).requestFocus();
+    }
+
+    /** Back to choosing among the tiles. */
+    void leave() {
+        boolean had = widget.hasFocus();
+        inside = false;
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        if (had) requestFocus();
+        invalidate();
+    }
+
+    @Override public void requestChildFocus(View child, View focused) {
+        super.requestChildFocus(child, focused);
+        invalidate(); // the outline is at another button
+    }
+
+    /** Where the button is that the keypad is on, or null. */
+    Rect button() {
+        View on = inside ? widget.findFocus() : null;
+        if (on == null) return null;
+        Rect at = new Rect(0, 0, on.getWidth(), on.getHeight());
+        offsetDescendantRectToMyCoords(on, at);
+        return at;
+    }
+
+    /** The widget was drawn anew, perhaps with pause where play was: the keypad stays at that place. */
+    void stay(Rect was) {
+        if (!inside) return;
+        View near = null;
+        double least = Double.MAX_VALUE;
+        for (View v : widget.getFocusables(FOCUS_FORWARD)) {
+            Rect at = new Rect(0, 0, v.getWidth(), v.getHeight());
+            offsetDescendantRectToMyCoords(v, at);
+            double far = Math.hypot(at.centerX() - was.centerX(), at.centerY() - was.centerY());
+            if (far >= least) continue;
+            least = far;
+            near = v;
+        }
+        if (near == null) leave();
+        else near.requestFocus();
+    }
+
+    @Override protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        Rect at = button();
+        if (at == null || isInTouchMode()) return;
+        at.intersect(2, 2, getWidth() - 2, getHeight() - 2);
+        ring.setState(FOCUSED_STATE_SET);
+        ring.setBounds(at);
+        ring.draw(c);
     }
 
     @SuppressWarnings("deprecation")

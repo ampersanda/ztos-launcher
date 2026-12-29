@@ -9,6 +9,7 @@ import android.graphics.Path;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
 import android.view.HapticFeedbackConstants;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -88,6 +89,15 @@ public final class Keyboard extends InputMethodService {
         boolean lines = info == null || info.inputType == InputType.TYPE_NULL || (info.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
         for (int i = 0; i < Math.abs(dx); i++) sendDownUpKeyEvents(dx < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
         for (int i = 0; lines && i < Math.abs(dy); i++) sendDownUpKeyEvents(dy < 0 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
+    }
+
+    /** The keys of a phone's own keypad have letters on them, which its own keyboard knows how to type: that takes over from here. */
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        EditorInfo info = getCurrentInputEditorInfo();
+        InputDevice from = e.getDevice();
+        if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 && from != null && from.getKeyboardType() == InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC
+            && info != null && (info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && switchToPreviousInputMethod()) return true;
+        return super.onKeyDown(code, e);
     }
 
     private void type(Keys.Key k) {

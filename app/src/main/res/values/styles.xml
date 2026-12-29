@@ -9,4 +9,16 @@
     <style name="Metro.Home">
         <item name="android:windowShowWallpaper">true</item>
     </style>
+    <!-- See Panel. -->
+    <style name="Metro.Panel" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Metro.Panel.Slide</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+    <style name="Metro.Panel.Slide" parent="">
+        <item name="android:windowEnterAnimation">@anim/panel_in</item>
+        <item name="android:windowExitAnimation">@anim/panel_out</item>
+    </style>
 </resources>

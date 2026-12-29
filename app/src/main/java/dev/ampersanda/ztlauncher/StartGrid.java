@@ -57,8 +57,18 @@ final class StartGrid extends ViewGroup {
 
     boolean editing() { return edit != null; }
 
+    /** The keypad leaves the widget it is in. False if it is in none. */
+    boolean leave() {
+        for (TileView t : tiles) if (t.inside) {
+            t.leave();
+            return true;
+        }
+        return false;
+    }
+
     void set(List<TileView> next) {
         endEdit();
+        leave();
         String had = getFocusedChild() instanceof TileView ? ((TileView) getFocusedChild()).app.key : null;
         for (TileView t : tiles) removeView(t);
         tiles.clear();
@@ -341,6 +351,7 @@ final class StartGrid extends ViewGroup {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) leave();
         int action = e.getActionMasked();
         touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
         if (action == MotionEvent.ACTION_DOWN) {

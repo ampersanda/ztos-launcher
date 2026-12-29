@@ -54,6 +54,7 @@ final class AppList extends FrameLayout {
     private int pinBottom;
     /** The clear band behind the pinned letter, from the top of the list to under it: no row shows through. */
     private final View band;
+    private Rubber rubber;
     private boolean thrown;
     /** How fast the list is going, in pixels a millisecond, and where it was when that was last worked out. */
     private float speed;
@@ -73,7 +74,7 @@ final class AppList extends FrameLayout {
         this.host = host;
         float p = Look.p;
         list = new ListView(c) {
-            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> pin());
+            { rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> pin()); }
             private final int slop = ViewConfiguration.get(c).getScaledTouchSlop();
             private float downX, downY;
             /** A finger went down on the pinned letter's band while the list was still. */
@@ -249,6 +250,7 @@ final class AppList extends FrameLayout {
             scrollWas = scroll;
             scrollAt = now;
         }
+        rubber.at(scroll);
         int[] at = searching || list.getChildCount() == 0 ? null : Grid.pin(letters, scroll - ty, top, row);
         pinBottom = at == null ? 0 : at[1] + row - ty;
         pin.setVisibility(at == null ? GONE : VISIBLE);

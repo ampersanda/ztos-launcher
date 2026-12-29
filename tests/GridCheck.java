@@ -43,6 +43,9 @@ public class GridCheck {
                 check(f[1] <= 0.01f && f[2] <= 0.01f && f[1] + bw * f[0] >= w - 0.01f && f[2] + bh * f[0] >= h - 0.01f, "photo leaves a gap");
             }
         }
+        // a thrown list runs a little past its end, the way it was going, and is back within half a second
+        check(Grid.past(1, 0) == 0 && Grid.past(1, 60) > 20 && Grid.past(-1, 60) < -20 && Grid.past(1, 500) < 0.5f, "past");
+        check(Grid.past(9, 60) == Grid.past(1.4f, 60) && Grid.past(9, 60) < 35, "past at most");
         // a pulled list follows at a third and does not go through its end to the other side
         check(Math.abs(Grid.pull(0, 100) - 35) < 0.01f && Math.abs(Grid.pull(0, -100) + 35) < 0.01f, "pull");
         check(Grid.pull(35, -200) == 0 && Grid.pull(-35, 200) == 0 && Grid.pull(35, -50) > 0, "pull back");

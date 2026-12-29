@@ -2,7 +2,6 @@
 package dev.ampersanda.ztlauncher;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -33,7 +32,7 @@ import org.json.JSONObject;
 public final class Update extends BroadcastReceiver {
     private static final String LATEST = "https://api.github.com/repos/ampersanda/ztos-launcher/releases/latest";
     private static final String FILES = "https://github.com/ampersanda/ztos-launcher/releases/download/";
-    private static final long DAY = 24 * 60 * 60 * 1000L;
+    private static final long HOUR = 60 * 60 * 1000L, DAY = 24 * HOUR;
     private static final int MOST = 50 << 20;
     private static final String QUIET = "quiet";
 
@@ -60,14 +59,17 @@ public final class Update extends BroadcastReceiver {
         return Build.VERSION.SDK_INT >= 31 && c.getPackageManager().canRequestPackageInstalls() && !version(c).equals(Look.prefs(c).getString("updateAsks", ""));
     }
 
-    /** Start is shown: once a day, see whether there is a new version. One the user has said no to is not offered again. */
+    /** The next look is this long from now, at the earliest. */
+    private static void again(Context c, long in) { Look.prefs(c).edit().putLong("updateSeen", System.currentTimeMillis() - DAY + in).apply(); }
+
+    /** Start is shown: once a day, or an hour after one that failed, see whether there is a new version. One the user has said no to is not offered again. */
     static void daily(Activity a) {
         SharedPreferences s = Look.prefs(a);
         long now = System.currentTimeMillis();
         if (!on(a) || busy || Math.abs(now - s.getLong("updateSeen", 0)) < DAY) return;
-        // ponytail: without a connection it is tried again the next day; listen for the network if that is too late
-        s.edit().putLong("updateSeen", now).apply();
+        again(a, HOUR); // unless it works
         look(a, r -> {
+            again(a, DAY);
             if (r == null) return;
             if (quietly(a)) waiting = r;
             else if (!r.version.equals(s.getString("updateOffered", ""))) offer(a, r);
@@ -97,12 +99,12 @@ public final class Update extends BroadcastReceiver {
 
     private static void offer(Activity a, Release r) {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new AlertDialog.Builder(a).setTitle(a.getString(R.string.update_new, r.version)).setMessage(R.string.update_about)
-            .setPositiveButton(R.string.update_install, (d, w) -> {
+        new Panel(a, a.getString(R.string.update_new, r.version)).text(R.string.update_about)
+            .button(R.string.update_install, () -> {
                 toast(a, R.string.update_loading);
                 install(a.getApplicationContext(), r, false);
             })
-            .setNegativeButton(R.string.update_later, (d, w) -> Look.prefs(a).edit().putString("updateOffered", r.version).apply()).show();
+            .button(R.string.update_later, () -> Look.prefs(a).edit().putString("updateOffered", r.version).apply()).show();
     }
 
     private static void toast(Context c, int text) { Toast.makeText(c, text, Toast.LENGTH_SHORT).show(); }
@@ -202,7 +204,8 @@ public final class Update extends BroadcastReceiver {
                 if (id >= 0) try {
                     installer.abandonSession(id);
                 } catch (RuntimeException gone) { /* it had ended already */ }
-                if (!quiet) new Handler(Looper.getMainLooper()).post(() -> toast(c, R.string.update_failed));
+                if (quiet) again(c, HOUR);
+                else new Handler(Looper.getMainLooper()).post(() -> toast(c, R.string.update_failed));
             } finally {
                 busy = false;
             }

@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -49,14 +50,19 @@ public final class Settings extends Activity {
         View on = getCurrentFocus();
         int at = on == null || on.isInTouchMode() || page == null ? -1 : page.getFocusables(View.FOCUS_FORWARD).indexOf(on);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Look.back);
-        scroll.setClipToPadding(false);
-        scroll.setOnApplyWindowInsetsListener((v, in) -> {
+        scroll.setFocusable(false); // the keypad is for the options on it
+        scroll.setVerticalFadingEdgeEnabled(true); // which also keeps what the keypad is on that far from the edge, with its outline
+        scroll.setFadingEdgeLength(Math.round(8 * p));
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Look.back);
+        root.addView(scroll);
+        // the bars are the system's: nothing scrolls under them
+        root.setOnApplyWindowInsetsListener((v, in) -> {
             v.setPadding(0, in.getSystemWindowInsetTop(), 0, in.getSystemWindowInsetBottom());
             return in.consumeSystemWindowInsets();
         });
         int bars = Look.back == 0xff000000 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        scroll.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | bars);
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | bars);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         int side = Math.round(18 * p);
@@ -142,7 +148,7 @@ public final class Settings extends Activity {
 
         TextView about = words(R.string.about, 14, false);
         ((ViewGroup.MarginLayoutParams) about.getLayoutParams()).topMargin = Math.round(28 * p);
-        setContentView(scroll);
+        setContentView(root);
         java.util.List<View> all = page.getFocusables(View.FOCUS_FORWARD);
         if (at >= 0 && !all.isEmpty()) all.get(Math.min(at, all.size() - 1)).requestFocus();
         scroll.post(() -> scroll.scrollTo(0, scrolled));

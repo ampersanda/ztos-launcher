@@ -44,6 +44,10 @@ Tested on an Android 16 emulator and on a Pixel 6.
 
 While you edit a tile, the arrows move it, OK changes its size, C unpins it and Back finishes.
 
+OK on a widget with several buttons goes in among them: the arrows select a button and OK presses it. Back or C goes back to the tiles. A widget with one button is pressed at once.
+
+If the ztOS keyboard is on and you type letters with the keypad, the keyboard you used before it takes over, which on such a phone is its own.
+
 Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and never sends them anywhere.
 
 Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.

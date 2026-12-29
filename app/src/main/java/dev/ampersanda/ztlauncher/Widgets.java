@@ -15,10 +15,14 @@ import android.graphics.drawable.DrawableWrapper;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RemoteViews;
+import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -47,8 +51,17 @@ final class Widgets {
     private static final class Square extends AppWidgetHostView {
         Square(Context c) { super(c); }
 
+        /** To Android a widget is a world of its own, so the arrows end here: at its edge the keypad stays where it is. */
+        @Override public View focusSearch(View from, int way) {
+            View next = super.focusSearch(from, way);
+            return next == null ? from : next;
+        }
+
         @Override public void updateAppWidget(RemoteViews views) {
+            TileView tile = getParent() instanceof TileView ? (TileView) getParent() : null;
+            android.graphics.Rect at = tile == null ? null : tile.button();
             super.updateAppWidget(views);
+            if (at != null) post(() -> tile.stay(at));
             if (Look.square) post(() -> square(this));
         }
 
@@ -160,6 +173,39 @@ final class Widgets {
         return all;
     }
 
+    /** The tile a widget gets at first. */
+    private int size(AppWidgetProviderInfo info) {
+        float d = activity.getResources().getDisplayMetrics().density;
+        return info.minHeight > 190 * d ? Grid.LARGE : info.minWidth > 130 * d ? Grid.WIDE : Grid.MEDIUM;
+    }
+
+    /** An app's widgets to choose from. Many apps give them all the same name, so each has its picture and size. */
+    void choose(List<AppWidgetProviderInfo> found) {
+        float p = Look.p;
+        BaseAdapter rows = new BaseAdapter() {
+            @Override public int getCount() { return found.size(); }
+            @Override public Object getItem(int i) { return found.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View old, ViewGroup parent) {
+                AppWidgetProviderInfo info = found.get(i);
+                LinearLayout row = new LinearLayout(activity);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Math.round(8 * p), Math.round(8 * p), Math.round(8 * p), Math.round(8 * p));
+                ImageView picture = new ImageView(activity);
+                Drawable d = info.loadPreviewImage(activity, 0);
+                picture.setImageDrawable(d != null ? d : info.loadIcon(activity, 0));
+                row.addView(picture, new LinearLayout.LayoutParams(Math.round(110 * p), Math.round(76 * p)));
+                int size = size(info);
+                TextView words = Panel.words(activity, info.loadLabel(activity.getPackageManager()) + "\n"
+                    + activity.getString(size == Grid.LARGE ? R.string.tile_large : size == Grid.WIDE ? R.string.tile_wide : R.string.tile_medium), 15);
+                words.setPadding(Math.round(14 * p), 0, 0, 0);
+                row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                return row;
+            }
+        };
+        new Panel(activity, activity.getString(R.string.add_widget)).choose(rows, i -> add(found.get(i))).button(R.string.cancel, () -> { }).show();
+    }
+
     /** Asks the user first if Android wants that, then the widget's own settings if it has any. */
     void add(AppWidgetProviderInfo info) {
         pending = host.allocateAppWidgetId();
@@ -219,10 +265,7 @@ final class Widgets {
         a.component = info.provider;
         a.user = info.getProfile();
         a.label = info.loadLabel(activity.getPackageManager());
-        if (size < 0) {
-            float d = activity.getResources().getDisplayMetrics().density;
-            size = info.minHeight > 190 * d ? Grid.LARGE : info.minWidth > 130 * d ? Grid.WIDE : Grid.MEDIUM;
-        }
+        if (size < 0) size = size(info);
         TileView t = new TileView(activity, a, size);
         AppWidgetHostView v = host.createView(activity, id(key), info);
         v.setPadding(0, 0, 0, 0);

@@ -4,7 +4,6 @@ package dev.ampersanda.ztlauncher;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityOptions;
-import android.app.AlertDialog;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -38,6 +37,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     private FrameLayout root;
     private Pager pager;
     private ScrollView scroll;
+    private Rubber rubber;
     private StartGrid grid;
     private AppList list;
     private Letters letters;
@@ -92,14 +92,18 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         getWindow().setNavigationBarContrastEnforced(false);
         grid = new StartGrid(this, this);
         scroll = new ScrollView(this) {
-            private final Rubber rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> grid.scrolled());
+            { rubber = new Rubber(this, e -> super.onTouchEvent(e), () -> grid.scrolled()); }
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onInterceptTouchEvent(e); }
             @Override public boolean onTouchEvent(MotionEvent e) { return rubber.touch(e) || super.onTouchEvent(e); }
         };
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
+        scroll.setFocusable(false); // the keypad is for the tiles on it
         scroll.addView(grid);
-        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> grid.scrolled());
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            grid.scrolled();
+            rubber.at(y);
+        });
         list = new AppList(this, this);
         pager = new Pager(this);
         pager.addView(scroll);
@@ -326,6 +330,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         else if (list.searching()) list.searchEnd();
         else if (list.filtered() && pager.page > 0.5f) list.filter(false);
         else if (grid.editing()) grid.endEdit();
+        else if (grid.leave()) return;
         else if (pager.page > 0) pager.go(0, true);
     }
 
@@ -352,7 +357,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         if (code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_CLEAR) {
             if (!once) return true; // held to clear the search: it does not go on to close it
             if (menuOpen() || lettersOpen() || list.searching()) onBackPressed();
-            else turnPage(start ? 1 : 0);
+            else if (!grid.leave()) turnPage(start ? 1 : 0);
             return true;
         }
         if (menuOpen() || lettersOpen() || list.searching() || grid.editing()) return false;
@@ -442,10 +447,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     @Override public void addWidget(Apps.App app) {
         List<AppWidgetProviderInfo> found = widgets.of(app);
         if (found.size() == 1) widgets.add(found.get(0));
-        if (found.size() < 2) return;
-        String[] names = new String[found.size()];
-        for (int k = 0; k < names.length; k++) names[k] = found.get(k).loadLabel(getPackageManager());
-        new AlertDialog.Builder(this).setTitle(R.string.add_widget).setItems(names, (d, k) -> widgets.add(found.get(k))).show();
+        else if (!found.isEmpty()) widgets.choose(found);
     }
 
     @Override public void menu(Apps.App app, View row) {

@@ -91,10 +91,12 @@ final class Look {
      * A line in the theme's ink with one in its background inside it, so that it is seen on any colour.
      * corner is how round it is and the rest how far in from the view's edges it goes, in points.
      */
-    static Drawable outline(int corner, float left, float top, float right, float bottom) {
+    static Drawable outline(int corner, float left, float top, float right, float bottom) { return outline(fore, back, corner, left, top, right, bottom); }
+
+    static Drawable outline(int ink, int paper, int corner, float left, float top, float right, float bottom) {
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[] {android.R.attr.state_focused}, new InsetDrawable(
-            new LayerDrawable(new Drawable[] {line(back, 5, corner), line(fore, 3, corner)}),
+            new LayerDrawable(new Drawable[] {line(paper, 5, corner), line(ink, 3, corner)}),
             Math.round(left * p), Math.round(top * p), Math.round(right * p), Math.round(bottom * p)));
         return d;
     }
