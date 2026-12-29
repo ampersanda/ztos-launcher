@@ -17,12 +17,13 @@ Tested on an Android 16 emulator and on a Pixel 6.
 - Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
 - Tiles show how many notifications an app has and turn over to show the newest one
 - The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
-- The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice, key sounds that you can turn off
+- The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice, key sounds that you can turn off, a little more room for the letters that are likely to come next (English and Indonesian)
 - Hold an app in the list for ztMETRO's menu; Start and the list give way when pulled past their ends
 - Search with the number keys: 225 finds Calculator
 - A button under search shows only the apps that have widgets, to add one
 - Widgets as medium, wide or large tiles, with square corners or a corner size of your choice in the settings
 - White icons for almost every app, made from the app's own icon when there is no white one
+- Shortcuts that apps ask to place on the home screen, such as a website from Chrome, as tiles
 - Tiles swing away when an app opens and swing back afterwards
 - 20 accent colours, dark or light background, a photo behind the tiles and 2 to 4 tiles in a row
 - Portrait and landscape
@@ -54,11 +55,11 @@ Notifications on tiles need your permission in "Launcher settings". The launcher
 
 Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.
 
-The keyboard is turned on in Android's settings, which "Launcher settings" opens for you. What you type goes to the app you type in and nowhere else.
+The keyboard is turned on in Android's settings, which "Launcher settings" opens for you. What you type goes to the app you type in and nowhere else. The keyboard only remembers the word you are typing, to guess its next letter, and never a password.
 
 Once a day the launcher asks GitHub whether there is a new version. That is all it uses the internet for, and it sends nothing about you or your phone. GitHub sees your IP address, as any website does. You can turn this off in "Launcher settings", or tap "check for updates now" there yourself. The first time, Android asks you to allow the launcher to install apps. After that, Android 12 and later put new versions in while you use another app. Older versions of Android ask each time.
 
-App shortcuts appear once the launcher is your home app, because Android only gives them to the home app.
+App shortcuts, and shortcuts that apps place on Start, appear once the launcher is your home app, because Android only gives them to the home app.
 
 ## What is missing
 

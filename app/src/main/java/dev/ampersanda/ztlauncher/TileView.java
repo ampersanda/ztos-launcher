@@ -125,7 +125,7 @@ final class TileView extends MetroView {
     private final Runnable next = this::next;
 
     private boolean pictures() {
-        return widget == null && size != Grid.SMALL && !Photos.shots.isEmpty() && Photos.galleries.contains(app.component.getPackageName());
+        return widget == null && !Pins.is(app.key) && size != Grid.SMALL && !Photos.shots.isEmpty() && Photos.galleries.contains(app.component.getPackageName());
     }
 
     private void cycle(boolean on) {

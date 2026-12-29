@@ -99,7 +99,7 @@ public final class Update extends BroadcastReceiver {
 
     private static void offer(Activity a, Release r) {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new Panel(a, a.getString(R.string.update_new, r.version)).text(R.string.update_about)
+        new Panel(a, a.getString(R.string.update_new, r.version)).text(a.getString(R.string.update_about))
             .button(R.string.update_install, () -> {
                 toast(a, R.string.update_loading);
                 install(a.getApplicationContext(), r, false);

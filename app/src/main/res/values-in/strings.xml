@@ -8,6 +8,7 @@
     <string name="unpin">Lepas dari Start</string>
     <string name="resize">Ubah ukuran petak</string>
     <string name="pin">Sematkan ke Start</string>
+    <string name="pin_asked">%s ingin menaruh ini di Start.</string>
     <string name="app_info">Info aplikasi</string>
     <string name="uninstall">Uninstal</string>
     <string name="cannot_open">Aplikasi ini tidak bisa dibuka</string>

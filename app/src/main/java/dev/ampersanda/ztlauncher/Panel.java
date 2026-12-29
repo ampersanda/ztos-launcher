@@ -64,8 +64,8 @@ final class Panel extends Dialog {
         return t;
     }
 
-    Panel text(int text) {
-        put(words(getContext(), getContext().getString(text), 15), 0);
+    Panel text(CharSequence text) {
+        put(words(getContext(), text, 15), 0);
         return this;
     }
 

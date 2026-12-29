@@ -124,6 +124,55 @@ final class Keys {
     /** How many steps the cursor goes for a finger moved this far, one for each `per`, at most `most` at once. */
     static int steps(float moved, float per, int most) { return Math.max(-most, Math.min(most, (int) (moved / per))); }
 
+    /** ztMETRO's common words, and as many for Indonesian. In other languages no letter is taken to be likely. */
+    static String[] words(String language) {
+        return (language.equals("en") ? "the this that there thanks thank they then think hello hey how have happy here help home you your yes yeah"
+            + " what where when why with will would want was were good great going got get and are all about also can could come call"
+            + " please people phone play okay only one our out not now need nice no love like let later see soon sorry some sure send something really"
+            + " right remember tomorrow today time take tell talk from for fine friend but back because before message music more morning my me meet make"
+            + " just know keep is it in if im its dont"
+            : language.equals("in") || language.equals("id") ? "yang dan di ini itu dengan untuk tidak dari dalam akan pada juga saya ke karena ada bisa"
+            + " aku kamu kita kami mereka dia sudah belum sedang lagi masih mau tapi atau kalau jadi seperti saja sama lebih banyak semua"
+            + " apa siapa kapan dimana mana kenapa bagaimana berapa iya nggak gak jangan harus boleh perlu terima kasih tolong maaf selamat pagi siang sore malam"
+            + " hari besok kemarin nanti sekarang rumah kantor jalan makan minum kerja pulang pergi datang tunggu bentar sampai kirim pesan telepon"
+            + " teman orang anak ibu bapak kakak adik baik bagus benar baru besar kecil lama cepat sini sana" : "").split(" ");
+    }
+
+    /** How likely it is, 0 to 1, that `next` follows what is typed of a word. As next_key_weight() in ztMETRO. */
+    static float likely(String[] words, String typed, char next) {
+        if (typed.isEmpty()) return 0;
+        int all = 0, these = 0;
+        for (String w : words) if (w.length() > typed.length() && w.startsWith(typed)) {
+            all++;
+            if (w.charAt(typed.length()) == next) these++;
+        }
+        return all == 0 ? 0 : these / (float) all;
+    }
+
+    /**
+     * The key at a point, where likely letters take in up to an eighth of half a key around them. The middle of a key is always its own.
+     * ztMETRO's distance is round and gives the corners of a key to the rows next to it; here a key without a likely one beside it is all its own.
+     */
+    static Key at(List<Key> keys, float x, float y, float gap, String[] words, String typed) {
+        Key best = at(keys, x, y);
+        if (typed.isEmpty() || best == null || far(best, x, y, gap) > 1) return best;
+        float least = far(best, x, y, gap) - lean(best, words, typed);
+        for (Key k : keys) {
+            float d = far(k, x, y, gap) - lean(k, words, typed);
+            if (d >= least) continue;
+            least = d;
+            best = k;
+        }
+        return best;
+    }
+
+    private static float lean(Key k, String[] words, String typed) { return k.single ? likely(words, typed, k.label.charAt(0)) / 4 : 0; }
+
+    /** 0 in the middle of a key, 1 halfway to the next one. */
+    private static float far(Key k, float x, float y, float gap) {
+        return Math.max(Math.abs(x - k.x - k.w / 2) / (k.w / 2 + gap / 2), Math.abs(y - k.y - k.h / 2) / (k.h / 2 + gap / 2));
+    }
+
     /** The key at a point, or the nearest one: the gaps between keys are theirs too. */
     static Key at(List<Key> keys, float x, float y) {
         Key best = null;

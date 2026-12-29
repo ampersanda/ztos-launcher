@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.content.res.Configuration;
@@ -49,6 +50,10 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     /** The tiles have swung away and nothing is to be seen until we are back. */
     private boolean away;
     private boolean loaded;
+    /** Not the home app when the tiles were made: Android said nothing about shortcuts on them. */
+    private boolean guest;
+    /** An app asks to place a shortcut on Start. Kept until the tiles are there. */
+    private LauncherApps.PinItemRequest asked;
     private boolean wide;
     private int narrow;
     /** What the keypad had selected on Start when the list was opened. */
@@ -60,6 +65,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         launcher.registerCallback(packages, main);
         widgets = new Widgets(this, id -> pin(widgets.tile(Widgets.key(id), -1)));
         Notes.changed = () -> grid.live();
+        if (saved == null) asked = launcher.getPinItemRequest(getIntent()); // made again, it has been answered
         build();
     }
 
@@ -135,6 +141,12 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         @Override public void onPackageAdded(String p, UserHandle u) { changed(p); }
         @Override public void onPackageChanged(String p, UserHandle u) { changed(p); }
         @Override public void onPackagesAvailable(String[] ps, UserHandle u, boolean replacing) { for (String p : ps) changed(p); }
+        @Override public void onShortcutsChanged(String p, List<ShortcutInfo> all, UserHandle u) {
+            for (TileView t : grid.tiles) if (Pins.is(t.app.key) && t.app.component.getPackageName().equals(p)) {
+                changed(p);
+                return;
+            }
+        }
         @Override public void onPackagesUnavailable(String[] ps, UserHandle u, boolean replacing) { }
     };
 
@@ -159,15 +171,16 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         }
         StartGrid into = grid;
         AppList rows = list;
-        Apps.load(getApplicationContext(), first, Math.round(72 * Look.p), apps -> {
+        Apps.load(getApplicationContext(), first, Math.round(72 * Look.p), (apps, pins) -> {
             if (into != grid || isDestroyed()) return;
+            guest = !launcher.hasShortcutHostPermission();
             Map<String, Apps.App> by = new HashMap<>();
             for (Apps.App a : apps) by.put(a.key, a);
             List<TileView> tiles = new ArrayList<>();
             if (saved == null) usual(apps, tiles);
             for (String[] f : want) {
                 int size = Math.max(0, Math.min(Grid.LARGE, f[0].charAt(0) - '0'));
-                Apps.App a = by.get(f[1]);
+                Apps.App a = Pins.is(f[1]) ? pins.of(f[1], apps) : by.get(f[1]);
                 TileView t = Widgets.is(f[1]) ? widgets.tile(f[1], size) : a == null ? null : new TileView(this, a, Math.min(size, Grid.WIDE));
                 if (t != null) tiles.add(t);
             }
@@ -176,6 +189,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
             rows.set(apps);
             if (!loaded) first();
             loaded = true;
+            ask();
         }, () -> {
             for (TileView t : into.tiles) t.invalidate();
             rows.look();
@@ -221,8 +235,9 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         away = true;
         turn = Turn.run(parts(), from, false, root.getWidth(), root.getHeight(), () -> {
             try {
-                launcher.startMainActivity(app.component, app.user, null,
-                    ActivityOptions.makeCustomAnimation(this, R.anim.app_in, R.anim.stay).toBundle());
+                Bundle in = ActivityOptions.makeCustomAnimation(this, R.anim.app_in, R.anim.stay).toBundle();
+                if (Pins.is(app.key)) launcher.startShortcut(app.component.getPackageName(), Pins.id(app), null, in, app.user);
+                else launcher.startMainActivity(app.component, app.user, null, in);
             } catch (RuntimeException e) { // gone, or its profile is locked
                 Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show();
                 comeBack();
@@ -280,6 +295,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         Look.prefs(this).registerOnSharedPreferenceChangeListener(chosen);
         if (stamp != Look.prefs(this).getInt("stamp", 0)) build();
         else if (away) comeBack();
+        if (guest && loaded && launcher.hasShortcutHostPermission()) load();
         grid.play(true);
         Photos.load(getApplicationContext(), Look.narrow / 2, () -> grid.shots());
         Update.daily(this);
@@ -330,6 +346,31 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         first();
         if (here) scroll.smoothScrollTo(0, 0);
         else scroll.scrollTo(0, 0);
+        asked = launcher.getPinItemRequest(i);
+        if (loaded) ask();
+    }
+
+    /** What an app wants on Start goes there only if the user says so. */
+    private void ask() {
+        LauncherApps.PinItemRequest r = asked;
+        asked = null;
+        ShortcutInfo s = r == null || !r.isValid() ? null : r.getShortcutInfo();
+        if (s == null) return;
+        Apps.App a = Pins.app(this, s);
+        CharSequence from = s.getPackage();
+        try {
+            from = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(s.getPackage(), 0));
+        } catch (PackageManager.NameNotFoundException e) { /* in another profile: its package name does */ }
+        new Panel(this, a.label).text(getString(R.string.pin_asked, from)).button(R.string.pin, () -> {
+            try {
+                if (!r.isValid() || !r.accept()) return;
+            } catch (RuntimeException e) { // the app took it back
+                return;
+            }
+            for (TileView t : grid.tiles) if (t.app.key.equals(a.key)) return; // it is there already
+            pin(new TileView(this, a, Grid.MEDIUM));
+            load(); // its icon
+        }).button(R.string.cancel, () -> { }).show();
     }
 
     @SuppressWarnings("deprecation")
@@ -396,6 +437,14 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
 
     @Override public void gone(TileView t) {
         if (t.widget != null) widgets.delete(t.app.key);
+        if (!Pins.is(t.app.key)) return;
+        List<String> stay = new ArrayList<>();
+        for (TileView o : grid.tiles) {
+            if (Pins.is(o.app.key) && o.app.component.equals(t.app.component) && o.app.user.equals(t.app.user)) stay.add(Pins.id(o.app));
+        }
+        try {
+            launcher.pinShortcuts(t.app.component.getPackageName(), stay, t.app.user); // the app is told which are left
+        } catch (RuntimeException e) { /* not the home app now, or the profile is locked */ }
     }
 
     private void pin(TileView t) {

@@ -25,15 +25,17 @@ import java.util.Locale;
 
 /**
  * The keyboard of ztMETRO, for every app: letters, figures and signs, and 24 faces. What is typed goes to the
- * app that asked for it and nowhere else: nothing is kept.
+ * app that asked for it and nowhere else: only the word being typed is known, to guess its next letter, and never a password.
  */
-// ponytail: no likely-letter touch targets yet; ztMETRO has them
 public final class Keyboard extends InputMethodService {
     /** The most a key is high when the phone lies on its side. */
     private static final int HIGH_WIDE = 38, REPEAT_AFTER_MS = 450, REPEAT_MS = 60;
     private Board board;
     private int page, stamp = -1, tall = Keys.HIGH;
     private boolean shift, secret;
+    /** The word being typed, in small letters, and the words it may become. */
+    private String typed = "";
+    private String[] words = {};
 
     @Override public View onCreateInputView() {
         look();
@@ -60,8 +62,16 @@ public final class Keyboard extends InputMethodService {
         // a password is not shown again large over the finger
         secret = kind == InputType.TYPE_CLASS_TEXT && (sort == InputType.TYPE_TEXT_VARIATION_PASSWORD || sort == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
             || kind == InputType.TYPE_CLASS_NUMBER && sort == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        typed = "";
+        words = Keys.words(getResources().getConfiguration().getLocales().get(0).getLanguage());
         shift = capital();
         board.lay();
+    }
+
+    /** The cursor went elsewhere, not on by a letter: what was typed there is another word. */
+    @Override public void onUpdateSelection(int was, int wasEnd, int now, int nowEnd, int from, int to) {
+        super.onUpdateSelection(was, wasEnd, now, nowEnd, from, to);
+        if (Math.abs(now - was) > 1 || now != nowEnd) typed = "";
     }
 
     /** The app stays in sight, also when the phone lies on its side. */
@@ -135,6 +145,8 @@ public final class Keyboard extends InputMethodService {
     private void type(Keys.Key k) {
         InputConnection to = getCurrentInputConnection();
         int was = page;
+        if (k.act == Keys.BACK) typed = typed.substring(0, Math.max(0, typed.length() - 1));
+        else if (k.act != Keys.SHIFT) typed = !secret && k.single && Character.isLetter(k.label.charAt(0)) ? typed + k.label : "";
         switch (k.act) {
             case Keys.SHIFT:
                 shift = !shift;
@@ -237,12 +249,12 @@ public final class Keyboard extends InputMethodService {
                 }
                 if (pressed != null && !repeated) type(pressed); // the next finger is down before the last is up: both are typed
                 finger = e.getPointerId(i);
-                press(Keys.at(keys, e.getX(i), e.getY(i) - over));
+                press(key(e.getX(i), e.getY(i)));
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 sound(pressed);
             } else if (action == MotionEvent.ACTION_MOVE) {
                 int at = e.findPointerIndex(finger);
-                Keys.Key k = at < 0 || pressed == null ? pressed : Keys.at(keys, e.getX(at), e.getY(at) - over);
+                Keys.Key k = at < 0 || pressed == null ? pressed : key(e.getX(at), e.getY(at));
                 if (k != pressed) press(k);
             } else if (action == MotionEvent.ACTION_CANCEL) {
                 press(null);
@@ -283,6 +295,8 @@ public final class Keyboard extends InputMethodService {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             invalidate();
         }
+
+        private Keys.Key key(float x, float y) { return Keys.at(keys, x, y - over, Keys.GAP * Look.p, words, typed); }
 
         private void press(Keys.Key k) {
             pressed = k;

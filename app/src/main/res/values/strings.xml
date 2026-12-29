@@ -8,6 +8,7 @@
     <string name="unpin">Unpin from Start</string>
     <string name="resize">Change tile size</string>
     <string name="pin">Pin to Start</string>
+    <string name="pin_asked">%s asks to put this on Start.</string>
     <string name="app_info">App info</string>
     <string name="uninstall">Uninstall</string>
     <string name="cannot_open">This app can\'t be opened</string>

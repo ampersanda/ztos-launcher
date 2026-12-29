@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /** Every app that can be opened, in all of the user's profiles. */
 final class Apps {
@@ -52,7 +52,7 @@ final class Apps {
     static void forget(String pkg) { GLYPHS.keySet().removeIf(k -> k.contains("/" + pkg + "/")); }
 
     /** Names first, then icons, those on Start before the others. */
-    static void load(Context c, Set<String> first, int size, Consumer<List<App>> named, Runnable drawn) {
+    static void load(Context c, Set<String> first, int size, BiConsumer<List<App>, Pins> named, Runnable drawn) {
         WORK.execute(() -> {
             LauncherApps launcher = c.getSystemService(LauncherApps.class);
             UserManager users = c.getSystemService(UserManager.class);
@@ -74,13 +74,20 @@ final class Apps {
             }
             Collator order = Collator.getInstance();
             apps.sort((a, b) -> a.letter != b.letter ? rank(a.letter) - rank(b.letter) : order.compare(a.label, b.label));
-            MAIN.post(() -> named.accept(apps));
+            Pins pins = new Pins(c);
+            for (App a : pins.all()) a.glyph = GLYPHS.get(a.key);
+            MAIN.post(() -> named.accept(apps, pins));
+            List<App> all = new ArrayList<>(pins.all());
+            all.addAll(apps);
             for (int pass = 0; pass < 2; pass++) {
                 boolean any = false;
-                for (App a : apps) {
+                for (App a : all) {
                     if (a.glyph != null || (pass == 0 && !first.contains(a.key))) continue;
                     try {
-                        a.glyph = draw(infos.get(a), size);
+                        LauncherActivityInfo info = infos.get(a);
+                        Drawable icon = info != null ? info.getIcon(0) : pins.icon(a, 0);
+                        if (icon == null) continue;
+                        a.glyph = draw(icon, info != null ? info.getBadgedIcon(0) : icon, size);
                     } catch (RuntimeException e) {
                         continue; // uninstalled meanwhile, or an icon that cannot be drawn
                     }
@@ -102,8 +109,7 @@ final class Apps {
     }
 
     /** The app's one-colour icon in white if it has one, cut to its edges. Otherwise its own icon. */
-    private static Bitmap draw(LauncherActivityInfo info, int size) {
-        Drawable icon = info.getIcon(0);
+    private static Bitmap draw(Drawable icon, Drawable own, int size) {
         if (Build.VERSION.SDK_INT >= 33 && icon instanceof AdaptiveIconDrawable) {
             Drawable mono = ((AdaptiveIconDrawable) icon).getMonochrome();
             if (mono != null) {
@@ -115,7 +121,7 @@ final class Apps {
             }
         }
         Bitmap flat = flat(icon, size);
-        return flat != null ? flat : paint(info.getBadgedIcon(0), size);
+        return flat != null ? flat : paint(own, size);
     }
 
     /** A white shape made from an icon that has none of its own. */
