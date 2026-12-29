@@ -105,26 +105,22 @@ public final class Keyboard extends InputMethodService {
         return false;
     }
 
-    /**
-     * On a phone with a keypad a keyboard that types letters with it takes over at once, so this one does not cover the
-     * screen: Traditional T9, or Kika, which the CAT S22 Flip comes with. Without one this stays: only it has letters then.
-     */
-    @Override public void onStartInput(EditorInfo info, boolean restarting) {
-        super.onStartInput(info, restarting);
-        if ((info.inputType & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT || !keypad()) return;
+    /** To a keyboard that types letters with a keypad: Traditional T9, or Kika, which the CAT S22 Flip comes with. Otherwise the one before this. */
+    private boolean handOver() {
         for (InputMethodInfo m : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
             if (!m.getPackageName().matches(".*(tt9|kika).*")) continue;
             switchInputMethod(m.getId());
-            return;
+            return true;
         }
+        return switchToPreviousInputMethod();
     }
 
-    /** The keys of a phone's own keypad have letters on them, which its own keyboard knows how to type: that takes over from here. */
+    /** The keys of a phone's own keypad have letters on them, which this keyboard can't type. Until one is pressed it stays: the user chose it. */
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         EditorInfo info = getCurrentInputEditorInfo();
         InputDevice from = e.getDevice();
         if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9 && from != null && from.getKeyboardType() == InputDevice.KEYBOARD_TYPE_NON_ALPHABETIC
-            && info != null && (info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && switchToPreviousInputMethod()) return true;
+            && info != null && (info.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && handOver()) return true;
         return super.onKeyDown(code, e);
     }
 

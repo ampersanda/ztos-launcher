@@ -48,7 +48,7 @@ OK on a widget with several buttons goes in among them: the arrows select a butt
 
 Search shows no keyboard on the screen when you open it with the keypad: 46 finds Gmail, and OK opens the first app found.
 
-To type letters with the keypad in other apps, turn on a keyboard that can, such as [Traditional T9](https://github.com/sspanak/tt9) or the one your phone came with. The ztOS keyboard makes way for Traditional T9 and Kika, and for any other once you press a number key.
+To type letters with the keypad in other apps, turn on a keyboard that can, such as [Traditional T9](https://github.com/sspanak/tt9) or the one your phone came with. When you choose the ztOS keyboard it stays until you press a number key. Then Traditional T9 or Kika takes over, or else the keyboard you used before. That first press types nothing.
 
 Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and never sends them anywhere.
 

@@ -6,8 +6,8 @@ android {
         applicationId 'dev.ampersanda.ztlauncher'
         minSdk 29
         targetSdk 36
-        versionCode 4
-        versionName '0.4'
+        versionCode 5
+        versionName '0.5'
     }
     // The signing key stays outside the project. Without one the release APK is left unsigned.
     def signing = file("${System.getProperty('user.home')}/.android/ztlauncher/signing.properties")
