@@ -6,7 +6,6 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -21,7 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** The newest photos on the phone, for the gallery's tile. */
+/** The newest photos on the phone, for the tiles of the gallery and the photos hub. */
 final class Photos {
     /** As many as the Photos tile of Windows Phone 8 went through. */
     private static final int MOST = 9;
@@ -38,10 +37,7 @@ final class Photos {
         return new String[] {Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE};
     }
 
-    static boolean allowed(Context c) {
-        for (String p : permissions()) if (c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return true;
-        return false;
-    }
+    static boolean allowed(Context c) { return Hub.allowed(c, permissions()); }
 
     /** Looks for the newest photos. Calls back only if they are not the ones already shown. */
     static void load(Context c, int size, Runnable changed) {

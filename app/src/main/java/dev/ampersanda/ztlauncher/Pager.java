@@ -11,11 +11,13 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import java.util.function.BooleanSupplier;
 
-/** Start and the app list side by side. */
+/** Pages side by side: Start and the app list, or the sections of a hub. */
 final class Pager extends FrameLayout {
     float page;
     BooleanSupplier locked = () -> false;
-    Runnable settled = () -> { };
+    Runnable settled = () -> { }, moved = () -> { };
+    /** How much of the next page shows beside this one, in pixels. */
+    int peek;
     private final int slop;
     private float downX, downY, from;
     private VelocityTracker speed;
@@ -28,13 +30,15 @@ final class Pager extends FrameLayout {
     }
 
     private void show(float to) {
-        page = Math.max(0, Math.min(1, to));
-        for (int i = 0; i < 2; i++) {
+        page = Math.max(0, Math.min(getChildCount() - 1, to));
+        for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            v.setTranslationX((i - page) * getWidth());
+            float x = (i - page) * (getWidth() - peek);
+            v.setTranslationX(x);
             // the one out of sight takes no focus and is not read out
-            v.setVisibility(Math.abs(i - page) >= 1 ? INVISIBLE : VISIBLE);
+            v.setVisibility(Math.abs(x) >= getWidth() ? INVISIBLE : VISIBLE);
         }
+        moved.run();
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -68,7 +72,7 @@ final class Pager extends FrameLayout {
         }
         float dx = e.getX() - downX, dy = e.getY() - downY;
         if (e.getActionMasked() != MotionEvent.ACTION_MOVE || Math.abs(dx) < slop || Math.abs(dx) < 1.5f * Math.abs(dy)) return false;
-        if (page == 0 && dx > 0 || page == 1 && dx < 0) return false;
+        if (page == 0 && dx > 0 || page == getChildCount() - 1 && dx < 0) return false;
         if (run != null) run.cancel();
         downX = e.getX();
         from = page;
@@ -81,13 +85,13 @@ final class Pager extends FrameLayout {
         speed.addMovement(e);
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_MOVE) {
-            show(from - (e.getX() - downX) / getWidth());
+            show(from - (e.getX() - downX) / (getWidth() - peek));
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             speed.computeCurrentVelocity(1);
             float v = action == MotionEvent.ACTION_UP ? speed.getXVelocity() / Look.p : 0;
             speed.recycle();
             speed = null;
-            go(v < -0.35f ? 1 : v > 0.35f ? 0 : Math.round(page), true);
+            go((int) (v < -0.35f ? Math.ceil(page) : v > 0.35f ? Math.floor(page) : Math.round(page)), true);
         }
         return true;
     }

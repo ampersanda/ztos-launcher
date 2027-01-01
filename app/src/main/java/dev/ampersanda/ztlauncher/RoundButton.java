@@ -5,16 +5,18 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 
-/** The round buttons: into the app list, search, apps with widgets, and the two on a tile being edited. */
+/** The round buttons: into the app list, search, apps with widgets, the two on a tile being edited, and those of the music. */
 @SuppressLint("ViewConstructor")
 final class RoundButton extends MetroView {
-    static final int ARROW = 0, SEARCH = 1, WIDGETS = 2, UNPIN = 3, RESIZE = 4;
+    static final int ARROW = 0, SEARCH = 1, WIDGETS = 2, UNPIN = 3, RESIZE = 4, BACK = 5, PLAY = 6, NEXT = 7;
     private final int kind;
     /** Which way the resize arrow points, in degrees. */
     float angle;
     /** Turned on: filled. */
     boolean on;
+    private final Path shape = new Path();
 
     RoundButton(Context c, int kind, int text) {
         super(c);
@@ -24,9 +26,9 @@ final class RoundButton extends MetroView {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float p = Look.p, m = getWidth() / 2f, r = (kind < UNPIN ? 14.7f : 15) * p, a = 6.5f * p;
+        float p = Look.p, m = getWidth() / 2f, r = kind >= BACK ? m - 5 * p : (kind < UNPIN ? 14.7f : 15) * p, a = 6.5f * p;
         Paint q = PAINT;
-        boolean full = kind >= UNPIN || on;
+        boolean full = kind == UNPIN || kind == RESIZE || on && kind != PLAY;
         if (full) {
             q.setStyle(Paint.Style.FILL);
             q.setColor(Look.fore);
@@ -43,6 +45,21 @@ final class RoundButton extends MetroView {
             c.drawRect(m - a, m - a, m + a, m - 1.2f * p, q);
             c.drawRect(m - a, m + 1.8f * p, m - 1.5f * p, m + a, q);
             c.drawRect(m + 1.5f * p, m + 1.8f * p, m + a, m + a, q);
+        } else if (kind >= BACK) {
+            q.setStyle(Paint.Style.FILL);
+            if (kind == PLAY && on) { // playing: it pauses
+                c.drawRect(m - a * 0.8f, m - a, m - a * 0.2f, m + a, q);
+                c.drawRect(m + a * 0.2f, m - a, m + a * 0.8f, m + a, q);
+            } else {
+                float way = kind == BACK ? -1 : 1, tip = kind == PLAY ? a : a * 0.7f;
+                shape.rewind();
+                shape.moveTo(m - way * a * 0.7f, m - a);
+                shape.lineTo(m + way * tip, m);
+                shape.lineTo(m - way * a * 0.7f, m + a);
+                shape.close();
+                c.drawPath(shape, q);
+                if (kind != PLAY) c.drawRect(m + way * a * 0.85f - 0.9f * p, m - a, m + way * a * 0.85f + 0.9f * p, m + a, q);
+            }
         } else if (kind == UNPIN) {
             c.drawLine(m - a * 0.8f, m - a * 0.8f, m + a * 0.8f, m + a * 0.8f, q);
             c.drawLine(m - a * 0.8f, m + a * 0.8f, m + a * 0.8f, m - a * 0.8f, q);

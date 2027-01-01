@@ -37,6 +37,8 @@ final class Apps {
         String key, label;
         char letter;
         boolean system;
+        /** What kind of app it says it is, as in ApplicationInfo. */
+        int category;
         volatile Bitmap glyph;
     }
 
@@ -67,6 +69,7 @@ final class Apps {
                     a.label = info.getLabel().toString().trim();
                     a.letter = letter(a.label);
                     a.system = (info.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    a.category = info.getApplicationInfo().category;
                     a.glyph = GLYPHS.get(a.key);
                     apps.add(a);
                     infos.put(a, info);
@@ -103,7 +106,7 @@ final class Apps {
 
     static char letter(String label) {
         if (label.isEmpty()) return '#';
-        String s = Normalizer.normalize(label, Normalizer.Form.NFD);
+        String s = label.charAt(0) < 128 ? label : Normalizer.normalize(label, Normalizer.Form.NFD);
         char c = Character.toLowerCase(s.charAt(0));
         return c >= 'a' && c <= 'z' ? c : Character.isLetter(s.codePointAt(0)) ? OTHER : '#';
     }

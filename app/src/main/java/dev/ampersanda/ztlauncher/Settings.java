@@ -212,6 +212,7 @@ public final class Settings extends Activity {
         bar.setKeyProgressIncrement(1);
         bar.setForeground(Look.outline(0, 0, 0, 0, 0));
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.accent));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Look.fore));
         bar.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.accent));
         bar.setContentDescription(getString(text, now));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

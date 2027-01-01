@@ -17,6 +17,10 @@ Tested on an Android 16 emulator and on a Pixel 6.
 - Hold an app in the list to pin, uninstall, add a widget, open App info or use the app's shortcuts
 - Tiles show how many notifications an app has and turn over to show the newest one
 - The gallery's tile goes through your newest photos, as the Photos tile of Windows Phone 8 did
+- Three hubs as on Windows Phone 8, in the app list and as tiles. Each has a last section with the apps for it
+  - People: your contacts by letter and your favourites. Tap someone to call, text, email or find them on the map. The tile is made of their photos
+  - Photos: all photos by month, albums and favourites. A photo opens in your gallery app. The tile goes through the newest ones
+  - Music + Videos: plays the music on your phone, by album, artist or song, also while you use other apps. A video opens in your video app. The tile shows the song that is playing. With notifications on tiles turned on, the hub shows and controls what other apps play too
 - The ztMETRO keyboard for every app: letters, figures and signs, 24 faces, the key shown again over your finger, the dot that moves the cursor, a key height of your choice, key sounds that you can turn off, a little more room for the letters that are likely to come next (English and Indonesian)
 - Hold an app in the list for ztMETRO's menu; Start and the list give way when pulled past their ends
 - Search with the number keys: 225 finds Calculator
@@ -43,6 +47,8 @@ Tested on an Android 16 emulator and on a Pixel 6.
 | 0 to 9 | Open the phone app with that number | Go to an app by its letter: 2 for a, again for b |
 | * and # | Open the phone app | Search |
 
+In a hub, left and right go from section to section, 0 to 9 go to a letter and C goes back.
+
 While you edit a tile, the arrows move it, OK changes its size, C unpins it and Back finishes.
 
 OK on a widget with several buttons goes in among them: the arrows select a button and OK presses it. Back or C goes back to the tiles. A widget with one button is pressed at once.
@@ -54,6 +60,8 @@ To type letters with the keypad in other apps, turn on a keyboard that can, such
 Notifications on tiles need your permission in "Launcher settings". The launcher reads them on the phone only, keeps them in memory while they are showing and never sends them anywhere.
 
 Photos on the gallery's tile need your permission in "Launcher settings" too. The launcher reads them on the phone only.
+
+Each hub asks for your permission when you open it: contacts for People, photos for Photos, music and videos for Music + Videos. What they show is read on the phone only, never changed and never sent anywhere.
 
 The keyboard is turned on in Android's settings, which "Launcher settings" opens for you. What you type goes to the app you type in and nowhere else. The keyboard only remembers the word you are typing, to guess its next letter, and never a password.
 

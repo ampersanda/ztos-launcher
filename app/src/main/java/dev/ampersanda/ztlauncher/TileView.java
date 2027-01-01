@@ -25,7 +25,7 @@ import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
 import java.util.List;
 
-/** A tile on Start: an app, which turns over to show its newest notification, or a widget. The gallery's tile goes through the newest photos. */
+/** A tile on Start: an app, which turns over to show its newest notification, or a widget. The gallery's tile goes through the newest photos, and the people hub's is made of faces. */
 @SuppressLint("ViewConstructor")
 final class TileView extends MetroView {
     private static final Paint WINDOW = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -53,7 +53,7 @@ final class TileView extends MetroView {
         if (widget != null || next == null && live == null) return;
         live = next;
         setContentDescription(live == null ? app.label
-            : app.label + ", " + getResources().getQuantityString(R.plurals.notes, live.count, live.count));
+            : app.label + ", " + (live.count == 0 ? live.title : getResources().getQuantityString(R.plurals.notes, live.count, live.count)));
         if (!hasBack()) front();
         play(playing);
         invalidate();
@@ -70,7 +70,7 @@ final class TileView extends MetroView {
         } else if (!isWaiting) {
             later(2000 + (long) (Math.random() * 4000));
         }
-        cycle(on && pictures());
+        cycle(on && (pictures() || faces()));
     }
 
     private boolean isWaiting;
@@ -125,7 +125,8 @@ final class TileView extends MetroView {
     private final Runnable next = this::next;
 
     private boolean pictures() {
-        return widget == null && !Pins.is(app.key) && size != Grid.SMALL && !Photos.shots.isEmpty() && Photos.galleries.contains(app.component.getPackageName());
+        return widget == null && !Pins.is(app.key) && size != Grid.SMALL && !Photos.shots.isEmpty()
+            && (Photos.galleries.contains(app.component.getPackageName()) || PhotosHub.class.getName().equals(app.component.getClassName()));
     }
 
     private void cycle(boolean on) {
@@ -133,7 +134,7 @@ final class TileView extends MetroView {
         cycling = on;
         removeCallbacks(next);
         if (on) {
-            postDelayed(next, 3000 + (long) (Math.random() * 3000));
+            postDelayed(next, pause());
         } else {
             if (passing != null) passing.cancel();
             pass = 0;
@@ -141,10 +142,14 @@ final class TileView extends MetroView {
         }
     }
 
+    private long pause() { return faces() ? 1200 + (long) (Math.random() * 1800) : 3000 + (long) (Math.random() * 3000); }
+
     private void next() {
-        if (Photos.shots.size() < 2) return;
+        boolean faces = faces();
+        if (faces) turned = (int) (Math.random() * cells.length);
+        else if (Photos.shots.size() < 2) return;
         passing = ValueAnimator.ofFloat(0, 1);
-        passing.setDuration(2600);
+        passing.setDuration(faces ? 500 : 2600);
         passing.setInterpolator(new LinearInterpolator());
         passing.addUpdateListener(a -> {
             pass = (float) a.getAnimatedValue();
@@ -153,10 +158,11 @@ final class TileView extends MetroView {
         passing.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) {
                 if (!cycling) return; // stopped, not finished
-                shot++;
+                if (faces) cells[turned]++;
+                else shot++;
                 pass = 0;
                 invalidate();
-                postDelayed(next, 3000 + (long) (Math.random() * 3000));
+                postDelayed(next, pause());
             }
         });
         passing.start();
@@ -181,6 +187,43 @@ final class TileView extends MetroView {
         c.restore();
         PAINT.setColor(0x26000000); // darkened a little for the label
         c.drawRect(0, 0, w, h, PAINT);
+    }
+
+    // ---- the people hub's tile, as on Windows Phone 8: faces and colours in small squares, one of which turns now and then
+
+    private int[] cells = {};
+    private int turned;
+
+    private boolean faces() { return widget == null && size != Grid.SMALL && PeopleHub.is(app) && !PeopleHub.faces.isEmpty(); }
+
+    private void faces(Canvas c) {
+        int across = size == Grid.WIDE ? 6 : 3, n = across * 3, all = PeopleHub.faces.size();
+        if (cells.length != n) {
+            cells = new int[n];
+            for (int i = 0; i < n; i++) cells[i] = i * 5; // not in the order they come in
+            turned = 0;
+        }
+        // with few faces there are plain squares between them
+        int kinds = Math.max(all, 6);
+        for (int i = 0; i < n; i++) {
+            boolean turning = i == turned && pass > 0;
+            int what = Math.floorMod(cells[i] + (turning && pass > 0.5f ? 1 : 0), kinds);
+            float x = w * (i % across) / (float) across, y = h * (i / across) / 3f, cw = w / (float) across, ch = h / 3f;
+            c.save();
+            c.clipRect(x, y, x + cw, y + ch);
+            if (turning) c.scale(1, Math.max(0.01f, Math.abs(1 - 2 * pass)), x + cw / 2, y + ch / 2);
+            if (what < all) {
+                ItemView.fill(c, PeopleHub.faces.get(what), x, y, cw + 1, ch + 1);
+            } else {
+                PAINT.setColor(Look.accent);
+                c.drawRect(x, y, x + cw + 1, y + ch + 1, PAINT);
+                PAINT.setColor(what % 2 == 0 ? 0x26000000 : 0x26ffffff);
+                c.drawRect(x, y, x + cw + 1, y + ch + 1, PAINT);
+            }
+            c.restore();
+        }
+        PAINT.setColor(0x59000000);
+        c.drawRect(0, h - 28 * Look.p, w, h, PAINT); // for the label
     }
 
     // ---- a widget
@@ -302,8 +345,10 @@ final class TileView extends MetroView {
         if (widget != null && !Look.square) return;
         float p = Look.p;
         PAINT.setStyle(Paint.Style.FILL);
-        boolean pictures = !back && pictures();
-        if (pictures) {
+        boolean faces = !back && faces(), pictures = !back && pictures();
+        if (faces) {
+            faces(c);
+        } else if (pictures) {
             pictures(c);
         } else if (Look.photo != null) {
             // a window onto the photo, darkened a little for the label
@@ -323,10 +368,10 @@ final class TileView extends MetroView {
             glyph(c, app, w / 2f, h / 2f, h * 0.48f);
         } else {
             if (back) words(c);
-            else if (!pictures) glyph(c, app, w / 2f, h * 0.44f, h * 0.4f);
+            else if (!pictures && !faces) glyph(c, app, w / 2f, h * 0.44f, h * 0.4f);
             words(c, app.label, Look.regular, 13, 8 * p, h - 10 * p, w - 16 * p, 0xffffffff);
         }
-        if (live != null && !back) {
+        if (live != null && live.count > 0 && !back) {
             String count = live.count > 99 ? "99+" : String.valueOf(live.count);
             float text = size == Grid.SMALL ? 16 : 22;
             PAINT.setTypeface(Look.light);

@@ -34,7 +34,13 @@ public final class Notes extends NotificationListenerService {
         return c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(c, Notes.class));
     }
 
-    static Live of(Apps.App a) { return Pins.is(a.key) ? null : live.get(key(a.component.getPackageName(), a.user)); }
+    static Live of(Apps.App a) {
+        String name = a.component.getClassName();
+        if (MusicHub.class.getName().equals(name)) return Player.live;
+        // the hubs are in the launcher's package, whose own notifications are not theirs
+        if (Pins.is(a.key) || PeopleHub.is(a) || PhotosHub.class.getName().equals(name)) return null;
+        return live.get(key(a.component.getPackageName(), a.user));
+    }
 
     private static String key(String pkg, UserHandle user) { return user.hashCode() + "/" + pkg; }
 

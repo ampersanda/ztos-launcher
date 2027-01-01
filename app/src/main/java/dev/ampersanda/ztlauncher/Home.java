@@ -201,16 +201,17 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         Intent[] ask = {
             new Intent(Intent.ACTION_DIAL), new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
             new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
-            category(Intent.CATEGORY_APP_CONTACTS), category(Intent.CATEGORY_APP_CALENDAR), category(Intent.CATEGORY_APP_GALLERY),
-            category(Intent.CATEGORY_APP_MUSIC), category(Intent.CATEGORY_APP_MARKET), new Intent(android.provider.Settings.ACTION_SETTINGS),
+            new Intent(this, PeopleHub.class), category(Intent.CATEGORY_APP_CALENDAR), new Intent(this, PhotosHub.class),
+            new Intent(this, MusicHub.class), category(Intent.CATEGORY_APP_MARKET), new Intent(android.provider.Settings.ACTION_SETTINGS),
             new Intent(this, Settings.class) };
-        int[] size = {1, 1, 1, 0, 0, 0, 1, 2, 1, 1, 1}; // the gallery medium: a small tile shows no photos
+        int[] size = {1, 1, 1, 0, 1, 0, 2, 1, 1, 1, 1}; // people and photos not small: a small tile shows no pictures
         Set<String> done = new HashSet<>();
         for (int i = 0; i < ask.length; i++) {
             ResolveInfo r = getPackageManager().resolveActivity(ask[i], 0);
             if (r == null) continue;
             for (Apps.App a : apps) {
-                if (a.user.equals(android.os.Process.myUserHandle()) && a.component.getPackageName().equals(r.activityInfo.packageName) && done.add(a.key)) {
+                if (a.user.equals(android.os.Process.myUserHandle()) && a.component.getPackageName().equals(r.activityInfo.packageName)
+                        && (ask[i].getComponent() == null || ask[i].getComponent().equals(a.component)) && done.add(a.key)) {
                     tiles.add(new TileView(this, a, size[i]));
                     break;
                 }
@@ -298,6 +299,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         if (guest && loaded && launcher.hasShortcutHostPermission()) load();
         grid.play(true);
         Photos.load(getApplicationContext(), Look.narrow / 2, () -> grid.shots());
+        PeopleHub.load(getApplicationContext(), () -> grid.shots());
         Update.daily(this);
     }
 
@@ -450,6 +452,7 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
     private void pin(TileView t) {
         if (t == null) return;
         grid.pin(t);
+        list.searchEnd();
         list.filter(false);
         pager.go(0, true);
         scroll.post(() -> scroll.smoothScrollTo(0, grid.getHeight()));
@@ -529,7 +532,9 @@ public final class Home extends Activity implements StartGrid.Host, AppList.Host
         });
         if (hasWidget(app)) m.add(low(R.string.add_widget), () -> addWidget(app));
         m.add(low(R.string.app_info), () -> launcher.startAppDetailsActivity(app.component, app.user, null, null));
-        if (!app.system) m.add(low(R.string.uninstall), () ->
+        // a hub goes only with the whole launcher, which is uninstalled by its settings' row
+        boolean hub = app.component.getPackageName().equals(getPackageName()) && !app.component.getClassName().equals(Settings.class.getName());
+        if (!app.system && !hub) m.add(low(R.string.uninstall), () ->
             startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.getPackageName(), null))
                 .putExtra(Intent.EXTRA_USER, app.user)));
         root.addView(m);
