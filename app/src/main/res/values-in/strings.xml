@@ -29,7 +29,7 @@
     <string name="is_home">Ini aplikasi layar utama yang dipakai</string>
     <string name="updates">pembaruan</string>
     <string name="updates_on">cek GitHub setiap hari</string>
-    <string name="updates_off">jangan cek</string>
+    <string name="updates_off">tetap di versi ini</string>
     <string name="updates_now">cek pembaruan sekarang</string>
     <string name="updates_to">perbarui ke versi %s</string>
     <string name="version">Ini versi %s</string>

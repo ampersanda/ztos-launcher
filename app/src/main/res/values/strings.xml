@@ -29,7 +29,7 @@
     <string name="is_home">This is your home app</string>
     <string name="updates">updates</string>
     <string name="updates_on">check GitHub every day</string>
-    <string name="updates_off">don\'t check</string>
+    <string name="updates_off">stay on this version</string>
     <string name="updates_now">check for updates now</string>
     <string name="updates_to">update to version %s</string>
     <string name="version">This is version %s</string>
